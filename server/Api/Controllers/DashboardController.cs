@@ -24,6 +24,15 @@ public class DashboardController : ControllerBase
         _logger = logger;
     }
 
+    /// <summary>
+    /// الـ Endpoint
+    ///  ده بيجيب البيانات الأساسية اللي الـ 
+    /// Dashboard محتاجها عشان يعرض الفلاتر والاختيارات.
+    /// بيجيب الصفوف الدراسية (Grades)، والفصول (Classes)، والمواد (Subjects)، والامتحانات (Exams).
+    /// كمان بيحوّل الـ Class IDs المرتبطة بكل امتحان من String فيها IDs مفصولة بفواصل إلى List من IDs.
+    /// في النهاية بيرجع كل البيانات في Response واحد عشان الـ Frontend يستخدمها في الفلاتر.
+    /// </summary>
+
     [HttpGet("lookup-data")]
     [Authorize]
     public async Task<ActionResult> GetLookupData()
@@ -85,6 +94,13 @@ public class DashboardController : ControllerBase
     /// </summary>
     /// <param name="id">Student account ID</param>
     /// <returns>Student dashboard with exam statistics and leaderboard</returns>
+    /// <summary>
+    /// الـ Endpoint ده بيجيب الـ Dashboard الخاص بطالب معين باستخدام الـ Account ID بتاعه.
+    /// بيعرض إحصائيات أداء الطالب ونتائج الامتحانات، مع إمكانية فلترة البيانات حسب الصف والفصل والامتحان والمادة والتاريخ.
+    /// الأول بيتأكد إن نطاق التواريخ صحيح، وبعد كده بيجمع الفلاتر في LeaderboardFilterDto.
+    /// كمان بيتحقق من هوية المستخدم وصلاحياته؛ الطالب يقدر يشوف الـ Dashboard الخاص بيه بس، لكن الـ Staff يقدر يشوف Dashboard أي طالب.
+    /// في النهاية بيطلب البيانات من الـ Repository ويرجعها، ولو الطالب مش موجود بيرجع NotFound (404).
+    /// </summary>
     [HttpGet("student/{id}")]
     [Authorize] // Requires authentication
     public async Task<ActionResult<StudentDashboardDto>> GetStudentDashboard(
@@ -143,6 +159,13 @@ public class DashboardController : ControllerBase
     /// </summary>
     /// <param name="id">Teacher account ID</param>
     /// <returns>Teacher dashboard with exam statistics and student performance</returns>
+    /// /// <summary>
+    /// الـ Endpoint ده بيجيب الـ Dashboard الخاص بمدرس معين باستخدام الـ Account ID بتاعه.
+    /// بيعرض إحصائيات المدرس وأداء الطلاب، مع إمكانية فلترة البيانات حسب الصف والفصل والامتحان والمادة والتاريخ.
+    /// بيتم التحقق من صحة نطاق التواريخ، وبعد كده تجهيز الفلاتر وإرسالها للـ Repository.
+    /// كمان بيتحقق من صلاحيات المستخدم؛ المدرس يقدر يشوف الـ Dashboard الخاص بيه بس، بينما الـ Admin والـ Board والـ Superadmin يقدروا يشوفوا Dashboard أي مدرس حسب صلاحياتهم.
+    /// لو المدرس مش موجود بيرجع NotFound (404)، ولو المستخدم معندوش صلاحية بيرجع Forbidden (403).
+    /// </summary>
     [HttpGet("teacher/{id}")]
     [Authorize] // Requires authentication
     public async Task<ActionResult<TeacherDashboardDto>> GetTeacherDashboard(
@@ -202,6 +225,12 @@ public class DashboardController : ControllerBase
     /// Get global dashboard data for superadmin
     /// </summary>
     /// <returns>Superadmin dashboard with global statistics</returns>
+     /// <summary>
+    /// الـ Endpoint ده مسؤول عن جلب الإحصائيات العامة للسيستم وعرضها في Dashboard الإدارة.
+    /// متاح للـ Superadmin والـ Admin والـ Board بس.
+    /// بيسمح للإدارة بفلترة البيانات حسب الصف والفصل والامتحان والمادة ونطاق التاريخ.
+    /// بعد التحقق من صحة التواريخ، بيبعت الفلاتر للـ Repository عشان يجهز الإحصائيات العامة ويرجعها.
+    /// </summary>
     [HttpGet("superadmin")]
     [Authorize(Roles = "Superadmin,Admin,Board")] // Only superadmin/admin/board can access
     public async Task<ActionResult<SuperadminDashboardDto>> GetSuperadminDashboard(
@@ -248,6 +277,13 @@ public class DashboardController : ControllerBase
     /// <param name="startDate">Optional: Filter by start date</param>
     /// <param name="endDate">Optional: Filter by end date</param>
     /// <returns>Leaderboard with top students and highlighted performers</returns>
+    /// <summary>
+    /// الـ Endpoint ده بيجيب ترتيب الطلاب في امتحان معين بناءً على النتائج والدرجات.
+    /// بيستقبل Exam ID من الـ URL، مع إمكانية فلترة النتائج حسب الصف والفصل والتاريخ.
+    /// كمان بيسمح بتحديد طريقة تجميع البيانات عن طريق GroupBy، والاختيار الافتراضي هو Student.
+    /// بعد تجهيز الفلاتر، بيبعت البيانات للـ Repository عشان يحسب ويرجع الـ Leaderboard.
+    /// لو الامتحان مش موجود بيرجع NotFound (404).
+    /// </summary>
     [HttpGet("leaderboard/{examId}")]
     [Authorize] // Requires authentication
     public async Task<ActionResult<LeaderboardDto>> GetLeaderboard(
@@ -295,6 +331,12 @@ public class DashboardController : ControllerBase
     /// </summary>
     /// <param name="gradeId">Optional: Filter by grade</param>
     /// <returns>Combined leaderboard</returns>
+    /// <summary>
+    /// الـ Endpoint ده بيجيب الـ Combined Leaderboard، يعني ترتيب الطلاب بناءً على نتائج مجموعة من الامتحانات بدل امتحان واحد بس.
+    /// بيسمح بفلترة النتائج حسب الصف والفصل والامتحان والمادة ونطاق التاريخ.
+    /// كمان بيسمح بتحديد طريقة تجميع البيانات عن طريق GroupBy، والافتراضي هو Student.
+    /// بيبعت الفلاتر للـ Repository عشان يحسب الترتيب المجمع ويرجع النتائج.
+    /// </summary>
     [HttpGet("leaderboard/combined")]
     [Authorize]
     public async Task<ActionResult<LeaderboardDto>> GetCombinedLeaderboard(
@@ -332,6 +374,11 @@ public class DashboardController : ControllerBase
     /// </summary>
     /// <param name="examId">Exam ID</param>
     /// <returns>Exam statistics including pass/fail rates</returns>
+    /// <summary>
+    /// الـ Endpoint ده بيجيب الإحصائيات الخاصة بامتحان معين باستخدام الـ Exam ID.
+    /// الإحصائيات بتشمل نسب النجاح والرسوب وغيرها من البيانات اللي بيحسبها الـ Repository.
+    /// لو الامتحان مش موجود بيرجع NotFound (404)، ولو العملية تمت بنجاح بيرجع بيانات الإحصائيات.
+    /// </summary>
     [HttpGet("exam/{examId}/stats")]
     [Authorize] // Requires authentication
     public async Task<ActionResult<ExamStatsDto>> GetExamStats(long examId)
@@ -351,6 +398,11 @@ public class DashboardController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// الـ Endpoint ده بيجيب قائمة بحسابات المدرسين الموجودة في السيستم.
+    /// متاح للـ Superadmin والـ Admin والـ Board بس.
+    /// بيطلب بيانات المدرسين من الـ Repository ويرجعها للـ Frontend عشان يستخدمها في عرض وإدارة بيانات المدرسين.
+    /// </summary>
     [HttpGet("teachers")]
     [Authorize(Roles = "Superadmin,Admin,Board")]
     public async Task<ActionResult<List<TeacherAccountDto>>> GetTeachers()
@@ -366,6 +418,11 @@ public class DashboardController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// الـ Endpoint ده بيجيب قائمة الطلاب وبيانات الأداء الخاصة بيهم من السيستم.
+    /// متاح للـ Teachers والـ Admin والـ Board والـ Superadmin بس.
+    /// بيطلب البيانات من الـ Repository ويرجعها للـ Frontend عشان يستخدمها في عرض ومتابعة أداء الطلاب.
+    /// </summary>
     [HttpGet("students")]
     [Authorize(Roles = "Teacher,Admin,Board,Superadmin")]
     public async Task<ActionResult<List<StudentPerformanceDto>>> GetStudents()
@@ -380,4 +437,5 @@ public class DashboardController : ControllerBase
             return StatusCode(500, new { message = "Error retrieving students", error = ex.Message });
         }
     }
+    
 }
