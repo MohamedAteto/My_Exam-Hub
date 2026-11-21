@@ -42,6 +42,13 @@ namespace QuizesApi.Controllers
         // Students see only exams assigned to their class.
         // Staff (Teacher/Admin/Board/Superadmin) see all exams.
         // ---------------------------------------------------------------------------
+        /// <summary>
+        /// الـ Endpoint ده بيجيب كل الامتحانات الموجودة في السيستم.
+        /// لو المستخدم Teacher أو Admin أو أي Role من الـ Staff، بيقدر يشوف كل الامتحانات.
+        /// لكن لو المستخدم Student، بيتم تحديد الامتحانات اللي يقدر يشوفها بناءً على الـ Class ID بتاعه.
+        /// وفي حالة إن الطالب عنده Class ID، بيتم مقارنته بالـ Class IDs المرتبطة بكل امتحان.
+        /// في النهاية، بيانات الامتحان بتتبعت باستخدام DTO مناسب، بحيث الإجابات الصحيحة متظهرش للطلاب.
+        /// </summary>
         [HttpGet]
         public async Task<ActionResult<IEnumerable<ExamReadDto>>> GetAll()
         {
@@ -83,6 +90,14 @@ namespace QuizesApi.Controllers
         // Accessible by all authenticated users.
         // Students are blocked if the exam is not assigned to their class.
         // ---------------------------------------------------------------------------
+        /// <summary>
+        /// الـ Endpoint ده بيجيب تفاصيل امتحان معين باستخدام الـ Exam ID.
+        /// الأول بيتأكد إن الامتحان موجود، ولو مش موجود بيرجع NotFound (404).
+        /// لو المستخدم Student، بيتم التحقق إن الامتحان متعيّن للـ Class بتاعه.
+        /// لو الطالب مش مسموح له يدخل على الامتحان، بيرجع Forbidden (403).
+        /// أما الـ Staff فبيقدر يشوف تفاصيل الامتحان حسب صلاحياته.
+        /// وبيتم استخدام DTO مختلف للطلاب عشان الـ CorrectAnswer متظهرش في الـ Response.
+        /// </summary>
         [HttpGet("{id}")]
         public async Task<ActionResult<ExamReadDto>> GetById(long id)
         {
@@ -116,6 +131,16 @@ namespace QuizesApi.Controllers
         // POST /api/examdetail
         // Only Teachers and Admin-level roles may create exams.
         // ---------------------------------------------------------------------------
+        /// <summary>
+        /// الـ Endpoint ده مسؤول عن إنشاء امتحان جديد في السيستم.
+        /// متاح للـ Teachers والـ Admin والـ Board والـ Superadmin بس.
+        /// بيحدد حساب الشخص اللي أنشأ الامتحان، ويتأكد إن الحساب موجود في قاعدة البيانات.
+        /// بعد كده بيجمع الـ Class IDs اللي الامتحان هيتعيّن ليها، سواء Class واحد أو أكتر.
+        /// بيجهّز بيانات الامتحان زي العنوان والمادة والوصف والصف الدراسي وموعد البداية والنهاية.
+        /// بعد كده بيبعت بيانات الامتحان مع الـ Question IDs والـ Class IDs للـ Repository عشان يتم الحفظ.
+        /// وفي النهاية بيرجع بيانات الامتحان بعد إنشائه بنجاح باستخدام CreatedAtAction.
+        /// ولو حصل أي Error أثناء العملية، بيتم تسجيله في الـ Logs وإرجاع Internal Server Error (500).
+        /// </summary>
         [HttpPost]
         [Authorize(Roles = "Teacher,Admin,Board,Superadmin")]
         public async Task<ActionResult<ExamReadDto>> Create(ExamCreateDto dto)
@@ -197,6 +222,15 @@ namespace QuizesApi.Controllers
         // PUT /api/examdetail/{id}
         // Only Teachers and Admin-level roles may update exams.
         // ---------------------------------------------------------------------------
+        /// <summary>
+        /// الـ Endpoint ده مسؤول عن تعديل بيانات امتحان موجود باستخدام الـ Exam ID.
+        /// متاح للـ Teachers والـ Admin والـ Board والـ Superadmin بس.
+        /// الأول بيجيب الامتحان من قاعدة البيانات، ولو مش موجود بيرجع NotFound (404).
+        /// بعد كده بيحدّث بيانات الامتحان زي العنوان والمادة والوصف والصف الدراسي ومواعيد الامتحان.
+        /// كمان بيحدّث الـ Class IDs والـ Questions المرتبطة بالامتحان من خلال الـ Repository.
+        /// بعد حفظ التعديلات، بيجيب بيانات الامتحان مرة تانية ويرجع النسخة المحدثة.
+        /// ولو حصل أي Error أثناء التعديل، بيتم تسجيل تفاصيله في الـ Logs وإرجاع Internal Server Error (500).
+        /// </summary>
         [HttpPut("{id}")]
         [Authorize(Roles = "Teacher,Admin,Board,Superadmin")]
         public async Task<ActionResult<ExamReadDto>> Update(long id, ExamUpdateDto dto)
@@ -255,6 +289,13 @@ namespace QuizesApi.Controllers
         // GET /api/examdetail/subjects
         // Accessible by all authenticated users.
         // ---------------------------------------------------------------------------
+       
+        /// <summary>
+        /// الـ Endpoint ده بيجيب قائمة المواد المرتبطة بالامتحانات من جدول Statuses.
+        /// بيعمل Filter على السجلات اللي الـ BusinessEntity بتاعها بيساوي "Exams".
+        /// بعد كده بيرجع الـ ID واسم المادة (StatusName) لكل سجل.
+        /// البيانات دي ممكن تتستخدم في الـ Frontend عشان تعرض المواد في Dropdown أو أي اختيار خاص بالامتحانات.
+        /// </summary>
         [HttpGet("subjects")]
         public async Task<ActionResult<IEnumerable<object>>> GetSubjects()
         {

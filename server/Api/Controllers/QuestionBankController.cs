@@ -27,6 +27,7 @@ namespace QuizesApi.Controllers
         /// <summary>
         /// Reads the authenticated user's AccountId from their JWT claims.
         /// </summary>
+        
         private long GetRequesterAccountId()
         {
             var claim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -41,6 +42,10 @@ namespace QuizesApi.Controllers
         // GET /api/questionbank
         // Teachers and Admin-level roles may view all questions.
         // ---------------------------------------------------------------------------
+            /// <summary>
+        /// عرض كل الأسئلة الموجودة في الـ Question Bank.
+        /// الـ Endpoint ده متاح للمدرسين والإداريين بس.
+        /// </summary>
         [HttpGet]
         [Authorize(Roles = "Teacher,Admin,Board,Superadmin")]
         public async Task<ActionResult<IEnumerable<QuestionBankReadDto>>> GetAll()
@@ -53,6 +58,12 @@ namespace QuizesApi.Controllers
         // GET /api/questionbank/{id}
         // Teachers and Admin-level roles may view a single question.
         // ---------------------------------------------------------------------------
+
+        /// <summary>
+        /// جلب سؤال معين باستخدام الـ ID بتاعه،
+        /// عشان نعرض كل تفاصيل السؤال والاختيارات والإجابة الصحيحة.
+        /// متاح للمدرسين والإداريين بس.
+        /// </summary>
         [HttpGet("{id}")]
         [Authorize(Roles = "Teacher,Admin,Board,Superadmin")]
         public async Task<ActionResult<QuestionBankReadDto>> GetById(long id)
@@ -66,6 +77,12 @@ namespace QuizesApi.Controllers
         // POST /api/questionbank
         // Teachers and Admin-level roles may create questions.
         // ---------------------------------------------------------------------------
+        /// <summary>
+        /// إنشاء سؤال جديد وإضافته للـ Question Bank.
+        /// بيستقبل نص السؤال والاختيارات والإجابة الصحيحة والدرجة،
+        /// وكمان بيانات المادة والصف والفصل.
+        /// وبيحفظ السؤال مرتبط بالمدرس اللي أنشأه.
+        /// </summary>
         [HttpPost]
         [Authorize(Roles = "Teacher,Admin,Board,Superadmin")]
         public async Task<ActionResult> Create(QuestionBankCreateDto dto)
@@ -116,6 +133,12 @@ namespace QuizesApi.Controllers
         // POST /api/questionbank/upload
         // Teachers and Admin-level roles may bulk-upload questions via Excel.
         // ---------------------------------------------------------------------------
+        
+        /// <summary>
+        /// رفع ملف Excel فيه مجموعة أسئلة وإضافتها للـ Question Bank مرة واحدة.
+        /// بيقرأ الأسئلة والاختيارات والإجابات والدرجات من الملف،
+        /// وبيوضح عدد الأسئلة اللي اترفعت بنجاح والأسئلة اللي حصل فيها أخطاء.
+        /// </summary>
         [HttpPost("upload")]
         [Authorize(Roles = "Teacher,Admin,Board,Superadmin")]
         public async Task<ActionResult<QuestionUploadResultDto>> Upload(
@@ -205,6 +228,11 @@ namespace QuizesApi.Controllers
         // PUT /api/questionbank/{id}
         // Teachers and Admin-level roles may update questions.
         // ---------------------------------------------------------------------------
+        /// <summary>
+        /// تعديل بيانات سؤال موجود في الـ Question Bank،
+        /// زي نص السؤال والاختيارات والإجابة الصحيحة والدرجة.
+        /// بيجيب السؤال الأول باستخدام الـ ID، وبعد كده بيحفظ التعديلات.
+        /// </summary>
         [HttpPut("{id}")]
         [Authorize(Roles = "Teacher,Admin,Board,Superadmin")]
         public async Task<ActionResult> Update(long id, QuestionBankUpdateDto dto)
@@ -269,6 +297,12 @@ namespace QuizesApi.Controllers
         // GET /api/questionbank/template
         // Teachers and Admin-level roles may download the upload template.
         // ---------------------------------------------------------------------------
+        /// <summary>
+        /// تحميل ملف Excel جاهز فيه الأعمدة المطلوبة لإضافة الأسئلة،
+        /// ومعاه أمثلة لأنواع مختلفة من الأسئلة.
+        /// المدرس يقدر يستخدم الملف ويملأه بالأسئلة، وبعد كده يرفعه
+        /// باستخدام Upload لإضافة مجموعة أسئلة مرة واحدة.
+        /// </summary>
         [HttpGet("template")]
         [Authorize(Roles = "Teacher,Admin,Board,Superadmin")]
         public ActionResult DownloadTemplate()

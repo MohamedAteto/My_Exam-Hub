@@ -36,6 +36,11 @@ public class StudentExamAnswerController : ControllerBase
     /// Students may only request their own data.
     /// Teachers, Admins, Board, and Superadmins may request any student's data.
     /// </summary>
+    /// <summary>
+    /// عرض كل الامتحانات اللي الطالب خلّصها والنتائج الخاصة بيها.
+    /// الطالب يقدر يشوف نتائجه بس، لكن المدرسين والإداريين
+    /// يقدروا يشوفوا نتائج أي طالب حسب صلاحياتهم.
+    /// </summary>
     [HttpGet("student/{accountId}/exams")]
     public async Task<ActionResult> GetStudentExams(long accountId)
     {
@@ -59,6 +64,12 @@ public class StudentExamAnswerController : ControllerBase
     /// and correct answers — used for the post-submission review view.
     /// Students may only request their own data.
     /// </summary>
+   /// <summary>
+/// عرض تفاصيل امتحان معين وإجابات الطالب بعد ما يسلّم الامتحان،
+/// مع إظهار الإجابات الصحيحة عشان الطالب يقدر يراجع إجاباته ويعرف أخطاءه.
+/// الطالب يقدر يراجع إجاباته بس، والمدرسين والإداريين
+/// يقدروا يراجعوا إجابات أي طالب حسب صلاحياتهم.
+/// </summary>
     [HttpGet("student/{accountId}/exam/{examId}")]
     public async Task<ActionResult> GetStudentExamAnswers(long accountId, long examId)
     {
@@ -87,9 +98,13 @@ public class StudentExamAnswerController : ControllerBase
     /// Students may only request their own exam session.
     /// Staff bypass ownership and submission-state checks.
     /// </summary>
+   /// <summary>
+/// جلب أسئلة الامتحان عشان الطالب يقدر يبدأ الامتحان ويجاوب على الأسئلة.
+/// الإجابات الصحيحة والدرجات مش بتتبعت مع الأسئلة،
+/// عشان الطالب ميقدرش يعرف الإجابات قبل ما يسلّم الامتحان.
+/// </summary>
     [HttpGet("student/{accountId}/exam/{examId}/questions")]
-    public async Task<ActionResult<ExamForStudentDto>> GetExamQuestionsForStudent(
-        long accountId, long examId)
+    public async Task<ActionResult<ExamForStudentDto>> GetExamQuestionsForStudent(long accountId, long examId)
     {
         var (requesterId, roles) = ClaimsHelper.GetRequesterInfo(User);
 
@@ -118,6 +133,13 @@ public class StudentExamAnswerController : ControllerBase
     /// Identity is derived exclusively from the JWT token — the AccountId in the
     /// request body is accepted for API compatibility but is never used for auth.
     /// </summary>
+   /// <summary>
+/// استقبال إجابات الطالب لما يضغط على Submit،
+/// وإرسالها للـ Service عشان تحفظ الإجابات وتصححها وتحسب النتيجة النهائية.
+/// هوية الطالب بتتحدد من الـ JWT Token، مش من البيانات اللي بيبعتها،
+/// وده بيضمن إن الطالب ميقدرش يسلّم إجابات باسم طالب تاني.
+/// الـ Endpoint ده متاح للـ Students بس.
+/// </summary>
     [HttpPost("submit")]
     [Authorize(Roles = "Student")] // Only Students can submit exam answers
     public async Task<ActionResult> SubmitStudentAnswers([FromBody] StudentAnswerSubmitDto dto)
