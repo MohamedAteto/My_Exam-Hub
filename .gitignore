@@ -14,3 +14,7 @@ client/.env*
 
 # Logs
 *.log
+# API logs and debug files
+/server/Api/server_log*.txt
+/server/Api/debug_details.json
+/server/Api/error_details.json
