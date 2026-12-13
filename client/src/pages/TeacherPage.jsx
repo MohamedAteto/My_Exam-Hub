@@ -71,72 +71,6 @@ export default function TeacherPage() {
   const [studentFilterExamId, setStudentFilterExamId] = useState(null)
   const [studentFilterGrade, setStudentFilterGrade] = useState(null)
 
-  // fatma: State and handlers for Coding Submissions Review & Manual Grading Modal
-  const [codingReviewModalOpen, setCodingReviewModalOpen] = useState(false)
-  const [codingReviewExam, setCodingReviewExam] = useState(null)
-  const [codingSubmissions, setCodingSubmissions] = useState([])
-  const [codingReviewLoading, setCodingReviewLoading] = useState(false)
-  const [codingGradeEdits, setCodingGradeEdits] = useState({})
-  const [codingSavingKey, setCodingSavingKey] = useState(null)
-  const [codingFilter, setCodingFilter] = useState('all')
-
-  async function openCodingReviewModal(exam) {
-    const examId = exam.examId || exam.id
-    setCodingReviewExam(exam)
-    setCodingReviewModalOpen(true)
-    setCodingReviewLoading(true)
-    setCodingSubmissions([])
-    try {
-      const res = await api.get(`/studentexamanswer/exam/${examId}/coding-submissions`)
-      const subs = res.data?.submissions || []
-      setCodingSubmissions(subs)
-      const initialEdits = {}
-      subs.forEach(s => {
-        const key = `${s.accountId}_${s.questionId}`
-        initialEdits[key] = {
-          assignedMark: s.assignedMark ?? 0,
-          feedback: s.feedback ?? ''
-        }
-      })
-      setCodingGradeEdits(initialEdits)
-    } catch (err) {
-      console.error('Error loading coding submissions:', err)
-      window.alert(err.response?.data?.message || 'Failed to load coding submissions.')
-    } finally {
-      setCodingReviewLoading(false)
-    }
-  }
-
-  async function saveCodingGrade(sub) {
-    const key = `${sub.accountId}_${sub.questionId}`
-    const edit = codingGradeEdits[key] || { assignedMark: 0, feedback: '' }
-    const markVal = Number(edit.assignedMark)
-    if (isNaN(markVal) || markVal < 0 || markVal > sub.maxMark) {
-      window.alert(`Please enter a valid mark between 0 and ${sub.maxMark}`)
-      return
-    }
-    setCodingSavingKey(key)
-    try {
-      await api.post('/studentexamanswer/grade-coding', {
-        accountId: sub.accountId,
-        examId: codingReviewExam.examId || codingReviewExam.id,
-        questionId: sub.questionId,
-        assignedMark: markVal,
-        feedback: edit.feedback || ''
-      })
-      setCodingSubmissions(prev => prev.map(s =>
-        (s.accountId === sub.accountId && s.questionId === sub.questionId)
-          ? { ...s, assignedMark: markVal, feedback: edit.feedback || '', isGraded: true }
-          : s
-      ))
-    } catch (err) {
-      console.error('Error saving coding grade:', err)
-      window.alert(err.response?.data?.message || 'Failed to save grade.')
-    } finally {
-      setCodingSavingKey(null)
-    }
-  }
-
   function handleSeeAllScores(examId, gradeName = null) {
     console.log('👀 handleSeeAllScores triggered. Exam:', examId, 'Grade:', gradeName)
     setStudentFilterExamId(examId)
@@ -226,13 +160,9 @@ export default function TeacherPage() {
         const mappedQuizzes = quizData.map(quiz => {
           const questions = (quiz.questions || []).map(q => ({
             id: q.questionId || q.QuestionId,
-            // fatma (old): type: q.optionC ? (q.optionD ? 'mcq' : (q.optionA && q.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
-            // fatma: Detect coding questions via usedOptions === 99
-            type: (q.usedOptions === 99 || q.UsedOptions === 99) ? 'coding' : (q.optionC ? (q.optionD ? 'mcq' : (q.optionA && q.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank'),
-            language: (q.usedOptions === 99 || q.UsedOptions === 99) ? (q.optionA || q.OptionA || 'python') : undefined, // fatma: Coding language
-            starterCode: (q.usedOptions === 99 || q.UsedOptions === 99) ? (q.optionB || q.OptionB || '') : undefined,    // fatma: Optional starter code
+            type: q.optionC ? (q.optionD ? 'mcq' : (q.optionA && q.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
             question: q.questionTitle || q.QuestionTitle,
-            options: (q.usedOptions === 99 || q.UsedOptions === 99) ? [] : [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean),
+            options: [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean),
             correct: q.correctAnswer || q.CorrectAnswer,
             marks: q.mark || q.Mark
           }));
@@ -293,13 +223,9 @@ export default function TeacherPage() {
           }
           acc[key].questions.push({
             id: question.questionId,
-            // fatma (old): type: question.optionC ? (question.optionD ? 'mcq' : (question.optionA && question.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
-            // fatma: Detect coding questions via usedOptions === 99
-            type: question.usedOptions === 99 ? 'coding' : (question.optionC ? (question.optionD ? 'mcq' : (question.optionA && question.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank'),
-            language: question.usedOptions === 99 ? (question.optionA || 'python') : undefined, // fatma: Coding language
-            starterCode: question.usedOptions === 99 ? (question.optionB || '') : undefined,    // fatma: Optional starter code
+            type: question.optionC ? (question.optionD ? 'mcq' : (question.optionA && question.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
             question: question.questionTitle,
-            options: question.usedOptions === 99 ? [] : [question.optionA, question.optionB, question.optionC, question.optionD].filter(Boolean),
+            options: [question.optionA, question.optionB, question.optionC, question.optionD].filter(Boolean),
             correct: question.correctAnswer,
             marks: question.mark
           });
@@ -655,25 +581,6 @@ export default function TeacherPage() {
               <span style={{ color: '#1e293b', fontWeight: 600, fontSize: '1.05rem' }} dangerouslySetInnerHTML={{ __html: renderRichText(questionData.correct) }} />
             </div>
           ) : null}
-
-          {/* fatma: Display coding question language & starter code in quiz question list */}
-          {questionData.type === 'coding' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ padding: '0.25rem 0.7rem', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700, background: '#eef2ff', color: '#4338ca' }}>
-                  {/* fatma (old): {'</>'} Coding ({questionData.language === 'cpp' ? 'C++' : 'Python'}) */}
-                  {/* fatma: Display any programming language */}
-                  {'</>'} Coding ({questionData.language || 'Code'})
-                </span>
-                <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Manual Grading</span>
-              </div>
-              {questionData.starterCode && (
-                <pre style={{ margin: 0, padding: '0.75rem 1rem', borderRadius: '10px', background: '#0f172a', color: '#93c5fd', fontSize: '0.85rem', overflowX: 'auto' }}>
-                  {questionData.starterCode}
-                </pre>
-              )}
-            </div>
-          ) : null}
         </div>
       );
     })
@@ -845,16 +752,7 @@ export default function TeacherPage() {
   function addSelectedQuestionsToQuiz() {
     const added = []
     const normalizeFromBank = (q) => {
-      // fatma (old): const normalized = { type: q.type, question: q.question, options: q.options || [], correct: q.correct, marks: q.marks ?? 1 }
-      // fatma: Preserve language and starterCode when importing coding questions into a quiz
-      const normalized = {
-        type: q.type,
-        question: q.question,
-        options: q.options || [],
-        correct: q.correct,
-        marks: q.marks ?? 1,
-        ...(q.type === 'coding' ? { language: q.language || 'python', starterCode: q.starterCode || '' } : {})
-      }
+      const normalized = { type: q.type, question: q.question, options: q.options || [], correct: q.correct, marks: q.marks ?? 1 }
       if (q.type === 'mcq') {
         if (typeof normalized.correct === 'string') {
           const upper = normalized.correct.trim().toUpperCase()
@@ -947,25 +845,17 @@ export default function TeacherPage() {
             created: q.created || new Date().toISOString(),
             questions: (updated.questions || []).map(qq => ({
               id: qq.questionId,
-              // fatma (old): type: qq.optionC ? (qq.optionD ? 'mcq' : (qq.optionA && qq.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
-              // fatma: Detect coding questions via usedOptions === 99
-              type: qq.usedOptions === 99 ? 'coding' : (qq.optionC ? (qq.optionD ? 'mcq' : (qq.optionA && qq.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank'),
-              language: qq.usedOptions === 99 ? (qq.optionA || 'python') : undefined,
-              starterCode: qq.usedOptions === 99 ? (qq.optionB || '') : undefined,
+              type: qq.optionC ? (qq.optionD ? 'mcq' : (qq.optionA && qq.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
               question: qq.questionTitle,
-              options: qq.usedOptions === 99 ? [] : [qq.optionA, qq.optionB, qq.optionC, qq.optionD].filter(Boolean),
+              options: [qq.optionA, qq.optionB, qq.optionC, qq.optionD].filter(Boolean),
               correct: qq.correctAnswer,
               marks: qq.mark
             })),
             questions_data: (updated.questions || []).map(qq => ({
               id: qq.questionId,
-              // fatma (old): type: qq.optionC ? (qq.optionD ? 'mcq' : (qq.optionA && qq.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
-              // fatma: Detect coding questions via usedOptions === 99
-              type: qq.usedOptions === 99 ? 'coding' : (qq.optionC ? (qq.optionD ? 'mcq' : (qq.optionA && qq.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank'),
-              language: qq.usedOptions === 99 ? (qq.optionA || 'python') : undefined,
-              starterCode: qq.usedOptions === 99 ? (qq.optionB || '') : undefined,
+              type: qq.optionC ? (qq.optionD ? 'mcq' : (qq.optionA && qq.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
               question: qq.questionTitle,
-              options: qq.usedOptions === 99 ? [] : [qq.optionA, qq.optionB, qq.optionC, qq.optionD].filter(Boolean),
+              options: [qq.optionA, qq.optionB, qq.optionC, qq.optionD].filter(Boolean),
               correct: qq.correctAnswer,
               marks: qq.mark
             }))
@@ -976,13 +866,9 @@ export default function TeacherPage() {
         const saved = response.data
         const newQuizQuestions = (saved.questions || []).map(qq => ({
           id: qq.questionId,
-          // fatma (old): type: qq.optionC ? (qq.optionD ? 'mcq' : (qq.optionA && qq.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
-          // fatma: Detect coding questions via usedOptions === 99
-          type: qq.usedOptions === 99 ? 'coding' : (qq.optionC ? (qq.optionD ? 'mcq' : (qq.optionA && qq.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank'),
-          language: qq.usedOptions === 99 ? (qq.optionA || 'python') : undefined,
-          starterCode: qq.usedOptions === 99 ? (qq.optionB || '') : undefined,
+          type: qq.optionC ? (qq.optionD ? 'mcq' : (qq.optionA && qq.optionB ? 'true_false' : 'fill_blank')) : 'fill_blank',
           question: qq.questionTitle,
-          options: qq.usedOptions === 99 ? [] : [qq.optionA, qq.optionB, qq.optionC, qq.optionD].filter(Boolean),
+          options: [qq.optionA, qq.optionB, qq.optionC, qq.optionD].filter(Boolean),
           correct: qq.correctAnswer,
           marks: qq.mark
         }));
@@ -1191,11 +1077,7 @@ export default function TeacherPage() {
             ? { type: 'mcq', question: q.question || '', options: ['', '', '', ''], correct: 0, marks: q.marks ?? 1, id: q.id }
             : newType === 'true_false'
               ? { type: 'true_false', question: q.question || '', correct: true, marks: q.marks ?? 1, id: q.id }
-              // fatma (old): : { type: 'fill_blank', question: q.question || '', correct: '', marks: q.marks ?? 1, id: q.id }
-              // fatma: Support switching question type to 'coding'
-              : newType === 'coding'
-                ? { type: 'coding', language: q.language || 'python', starterCode: q.starterCode || '', question: q.question || '', correct: 'MANUAL_GRADING', marks: q.marks ?? 1, id: q.id }
-                : { type: 'fill_blank', question: q.question || '', correct: '', marks: q.marks ?? 1, id: q.id }
+              : { type: 'fill_blank', question: q.question || '', correct: '', marks: q.marks ?? 1, id: q.id }
           : q,
       ),
     )
@@ -1243,34 +1125,16 @@ export default function TeacherPage() {
 
         // Update or create questions
         for (const q of questionsToSave) {
-          // fatma (old): const questionPayload = {
-          // fatma (old):   bankKey: bankKeyRef.current || currentBankId,
-          // fatma (old):   accountId: accountId,
-          // fatma (old):   questionTitle: q.question,
-          // fatma (old):   optionA: q.options[0] || '',
-          // fatma (old):   optionB: q.options[1] || '',
-          // fatma (old):   optionC: q.options[2] || '',
-          // fatma (old):   optionD: q.options[3] || '',
-          // fatma (old):   usedOptions: q.options.length,
-          // fatma (old):   correctAnswer: q.type === 'mcq' ? String.fromCharCode(65 + (Number(q.correct) || 0)) : String(q.correct),
-          // fatma (old):   questionSubject: 'Mathematics',
-          // fatma (old):   mark: q.marks || 1,
-          // fatma (old):   gradeId: bankForm.gradeId ? Number(bankForm.gradeId) : null,
-          // fatma (old):   bankTitle: title,
-          // fatma (old):   bankDescription: bankForm.description || '',
-          // fatma (old): };
-          // fatma: Encode coding questions using usedOptions: 99, optionA: language, optionB: starterCode
-          const isCoding = q.type === 'coding';
           const questionPayload = {
             bankKey: bankKeyRef.current || currentBankId,
             accountId: accountId,
             questionTitle: q.question,
-            optionA: isCoding ? (q.language || 'python') : (q.options?.[0] || ''),
-            optionB: isCoding ? (q.starterCode || '') : (q.options?.[1] || ''),
-            optionC: isCoding ? null : (q.options?.[2] || ''),
-            optionD: isCoding ? null : (q.options?.[3] || ''),
-            usedOptions: isCoding ? 99 : (q.options?.length || 0),
-            correctAnswer: isCoding ? (q.correct || 'MANUAL_GRADING') : (q.type === 'mcq' ? String.fromCharCode(65 + (Number(q.correct) || 0)) : String(q.correct)),
+            optionA: q.options[0] || '',
+            optionB: q.options[1] || '',
+            optionC: q.options[2] || '',
+            optionD: q.options[3] || '',
+            usedOptions: q.options.length,
+            correctAnswer: q.type === 'mcq' ? String.fromCharCode(65 + (Number(q.correct) || 0)) : String(q.correct),
             questionSubject: 'Mathematics',
             mark: q.marks || 1,
             gradeId: bankForm.gradeId ? Number(bankForm.gradeId) : null,
@@ -1315,36 +1179,18 @@ export default function TeacherPage() {
         }
 
         for (const q of questionsToSave) {
-          // fatma (old): const questionPayload = {
-          // fatma (old):   bankKey: bankKeyRef.current,
-          // fatma (old):   bankTitle: title,
-          // fatma (old):   bankDescription: bankForm.description || '',
-          // fatma (old):   gradeId: bankForm.gradeId ? Number(bankForm.gradeId) : null,
-          // fatma (old):   questionTitle: q.question,
-          // fatma (old):   optionA: q.options?.[0] || '',
-          // fatma (old):   optionB: q.options?.[1] || '',
-          // fatma (old):   optionC: q.options?.[2] || '',
-          // fatma (old):   optionD: q.options?.[3] || '',
-          // fatma (old):   usedOptions: q.options?.length || 4,
-          // fatma (old):   correctAnswer: q.type === 'mcq' ? String.fromCharCode(65 + (Number(q.correct) || 0)) : String(q.correct),
-          // fatma (old):   questionSubject: 'Mathematics',
-          // fatma (old):   mark: q.marks ?? 1,
-          // fatma (old):   accountId: accountId
-          // fatma (old): };
-          // fatma: Encode coding questions using usedOptions: 99, optionA: language, optionB: starterCode
-          const isCoding = q.type === 'coding';
           const questionPayload = {
             bankKey: bankKeyRef.current,
             bankTitle: title,
             bankDescription: bankForm.description || '',
             gradeId: bankForm.gradeId ? Number(bankForm.gradeId) : null,
             questionTitle: q.question,
-            optionA: isCoding ? (q.language || 'python') : (q.options?.[0] || ''),
-            optionB: isCoding ? (q.starterCode || '') : (q.options?.[1] || ''),
-            optionC: isCoding ? null : (q.options?.[2] || ''),
-            optionD: isCoding ? null : (q.options?.[3] || ''),
-            usedOptions: isCoding ? 99 : (q.options?.length || 4),
-            correctAnswer: isCoding ? (q.correct || 'MANUAL_GRADING') : (q.type === 'mcq' ? String.fromCharCode(65 + (Number(q.correct) || 0)) : String(q.correct)),
+            optionA: q.options?.[0] || '',
+            optionB: q.options?.[1] || '',
+            optionC: q.options?.[2] || '',
+            optionD: q.options?.[3] || '',
+            usedOptions: q.options?.length || 4,
+            correctAnswer: q.type === 'mcq' ? String.fromCharCode(65 + (Number(q.correct) || 0)) : String(q.correct),
             questionSubject: 'Mathematics',
             mark: q.marks ?? 1,
             accountId: accountId
@@ -1616,11 +1462,9 @@ export default function TeacherPage() {
                       </p>
                       <p className="quiz-description" style={{ color: 'var(--text-secondary)', margin: '1rem 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{quiz.description}</p>
                     </div>
-                    <div className="quiz-actions" style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)', flexWrap: 'wrap' }}>
+                    <div className="quiz-actions" style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
                       <button className="action-btn edit-btn" style={{ flex: 1, padding: '0.5rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }} onClick={() => editQuiz(quiz.id)}>Edit</button>
                       <button className="action-btn view-btn" style={{ flex: 1, padding: '0.5rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }} onClick={() => viewQuiz(quiz.id)}>View</button>
-                      {/* fatma: Added button for teachers to review and manually grade coding submissions */}
-                      <button className="action-btn" style={{ flex: 1, padding: '0.5rem', background: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => openCodingReviewModal(quiz)}>{'</>'} Review Coding</button>
                       <button className="action-btn delete-btn" style={{ padding: '0.5rem', background: 'var(--error-bg)', color: 'var(--error)', border: 'none', borderRadius: '8px', cursor: 'pointer' }} onClick={() => deleteQuiz(quiz.id)} aria-label="Delete"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg></button>
                     </div>
                   </div>
@@ -1866,10 +1710,7 @@ export default function TeacherPage() {
                                 options={[
                                   { value: 'mcq', label: 'Multiple Choice' },
                                   { value: 'true_false', label: 'True/False' },
-                                  { value: 'fill_blank', label: 'Fill in the Blank' },
-                                  // fatma (old): { value: 'coding', label: 'Coding (Python / C++)' }
-                                  // fatma: Generic Coding Question option supporting any language
-                                  { value: 'coding', label: 'Coding Question' }
+                                  { value: 'fill_blank', label: 'Fill in the Blank' }
                                 ]}
                                 onChange={(e) => changeBankQuestionType(i, e.target.value)}
                                 placeholder="Question Type"
@@ -1925,9 +1766,7 @@ export default function TeacherPage() {
 
                         <div className="question-options" style={{ marginTop: '1.5rem' }}>
                           <label style={{ display: 'block', fontSize: '.95rem', color: '#4b5563', fontWeight: 700, marginBottom: '1rem', letterSpacing: '0.01em' }}>
-                            {/* fatma (old): {q.type === 'mcq' ? 'Define Options & Correct Answer' : q.type === 'true_false' ? 'Select Correct Statement' : 'Correct Answer'} */}
-                            {/* fatma: Label for coding question configuration */}
-                            {q.type === 'mcq' ? 'Define Options & Correct Answer' : q.type === 'true_false' ? 'Select Correct Statement' : q.type === 'coding' ? 'Programming Language & Starter Code' : 'Correct Answer'}
+                            {q.type === 'mcq' ? 'Define Options & Correct Answer' : q.type === 'true_false' ? 'Select Correct Statement' : 'Correct Answer'}
                           </label>
 
                           {q.type === 'mcq' && (
@@ -2033,88 +1872,6 @@ export default function TeacherPage() {
                               />
                             </div>
                           )}
-
-                          {/* fatma: Added Coding Question editor UI (Any Language selector/input + Starter Code + Manual Grading note) */}
-                          {q.type === 'coding' && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                              <div>
-                                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#4b5563', marginBottom: '0.5rem' }}>
-                                  Programming Language (select a preset or type any language)
-                                </div>
-                                {/* fatma (old): Restricted buttons to Python & C++ only */}
-                                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-                                  {['Python', 'C++', 'Java', 'JavaScript', 'C#', 'SQL', 'HTML/CSS'].map((lang) => {
-                                    const selected = (q.language || '').toLowerCase() === lang.toLowerCase();
-                                    return (
-                                      <button
-                                        key={lang}
-                                        type="button"
-                                        onClick={() => setBankEditorQuestions((prev) => prev.map((qq, qi) => (qi === i ? { ...qq, language: lang } : qq)))}
-                                        style={{
-                                          padding: '0.55rem 1rem',
-                                          borderRadius: '10px',
-                                          border: `2px solid ${selected ? '#4338ca' : '#e2e8f0'}`,
-                                          background: selected ? '#eef2ff' : 'white',
-                                          color: selected ? '#3730a3' : '#475569',
-                                          fontWeight: 700,
-                                          fontSize: '0.9rem',
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        {lang}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                                <input
-                                  type="text"
-                                  value={q.language || ''}
-                                  onChange={(e) => setBankEditorQuestions((prev) => prev.map((qq, qi) => (qi === i ? { ...qq, language: e.target.value } : qq)))}
-                                  placeholder="Or type any programming language (e.g. Python, C++, Rust, Go, PHP)..."
-                                  style={{
-                                    width: '100%',
-                                    padding: '0.75rem 1rem',
-                                    borderRadius: '12px',
-                                    border: '2px solid #e5e7eb',
-                                    fontSize: '0.95rem',
-                                    fontWeight: 600,
-                                    outline: 'none',
-                                    boxSizing: 'border-box'
-                                  }}
-                                />
-                              </div>
-
-                              <div>
-                                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#4b5563', marginBottom: '0.5rem' }}>
-                                  Starter Code (Optional)
-                                </div>
-                                <textarea
-                                  value={q.starterCode || ''}
-                                  onChange={(e) => setBankEditorQuestions((prev) => prev.map((qq, qi) => (qi === i ? { ...qq, starterCode: e.target.value } : qq)))}
-                                  placeholder="Optional starter code or function signature..."
-                                  rows={6}
-                                  spellCheck={false}
-                                  style={{
-                                    width: '100%',
-                                    padding: '1rem',
-                                    borderRadius: '14px',
-                                    border: '2px solid #1e293b',
-                                    background: '#0f172a',
-                                    color: '#93c5fd',
-                                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                                    fontSize: '0.92rem',
-                                    lineHeight: 1.55,
-                                    outline: 'none',
-                                    boxSizing: 'border-box'
-                                  }}
-                                />
-                              </div>
-
-                              <div style={{ padding: '0.85rem 1rem', borderRadius: '12px', background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', fontSize: '0.88rem', fontWeight: 600 }}>
-                                ℹ️ Students will write or paste their {q.language || 'code'} solution in Exam-Hub. You can review submissions, assign marks, and provide feedback from the Exams tab.
-                              </div>
-                            </div>
-                          )}
                         </div>
                       </div>
                     ))}
@@ -2196,13 +1953,7 @@ export default function TeacherPage() {
                       <div key={index} className="question-display-item">
                         <div className="question-display-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.75rem', marginBottom: '.5rem' }}>
                           <h4 style={{ margin: 0 }}>Question {index + 1} {typeof question.marks !== 'undefined' ? `(Marks: ${question.marks})` : ''}</h4>
-                          {/* fatma (old): <span className={`question-type-badge type-${question.type}`} style={{ padding: '.25rem .5rem', borderRadius: '999px', border: '1px solid #e5e7eb', fontSize: '.75rem', fontWeight: 700 }}>{question.type === 'mcq' ? 'Multiple Choice' : question.type === 'true_false' ? 'True/False' : 'Fill in the Blank'}</span> */}
-                          {/* fatma: Show Coding badge in quiz-viewer */}
-                          <span className={`question-type-badge type-${question.type}`} style={{ padding: '.25rem .5rem', borderRadius: '999px', border: '1px solid #e5e7eb', fontSize: '.75rem', fontWeight: 700 }}>
-                            {/* fatma (old): {question.type === 'mcq' ? 'Multiple Choice' : question.type === 'true_false' ? 'True/False' : question.type === 'coding' ? `Coding (${question.language === 'cpp' ? 'C++' : 'Python'})` : 'Fill in the Blank'} */}
-                            {/* fatma: Display any programming language in quiz-viewer */}
-                            {question.type === 'mcq' ? 'Multiple Choice' : question.type === 'true_false' ? 'True/False' : question.type === 'coding' ? `Coding (${question.language || 'Code'})` : 'Fill in the Blank'}
-                          </span>
+                          <span className={`question-type-badge type-${question.type}`} style={{ padding: '.25rem .5rem', borderRadius: '999px', border: '1px solid #e5e7eb', fontSize: '.75rem', fontWeight: 700 }}>{question.type === 'mcq' ? 'Multiple Choice' : question.type === 'true_false' ? 'True/False' : 'Fill in the Blank'}</span>
                         </div>
                         <div className="question-stem" style={{ padding: '.5rem .75rem', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', marginBottom: '.75rem' }} dangerouslySetInnerHTML={{ __html: renderRichText(question.question) }} />
                         {question.type === 'mcq' && question.options ? (
@@ -2220,19 +1971,6 @@ export default function TeacherPage() {
                         ) : null}
                         {question.type === 'fill_blank' ? (
                           <div className="fill-blank-answer" style={{ padding: '.5rem .75rem', border: '1px solid #e5e7eb', borderRadius: '6px', background: '#fff' }}><strong>Answer:</strong> <span dangerouslySetInnerHTML={{ __html: renderRichText(question.correct) }} /></div>
-                        ) : null}
-                        {/* fatma: Display coding question language & starter code in bank-viewer */}
-                        {question.type === 'coding' ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                            <span style={{ alignSelf: 'flex-start', padding: '0.2rem 0.65rem', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700, background: '#eef2ff', color: '#4338ca' }}>
-                              {/* fatma (old): {'</>'} Coding — {question.language === 'cpp' ? 'C++' : 'Python'} (Manual Grading) */}
-                              {/* fatma: Display any programming language in bank-viewer */}
-                              {'</>'} Coding — {question.language || 'Code'} (Manual Grading)
-                            </span>
-                            {question.starterCode && (
-                              <pre style={{ margin: 0, padding: '0.75rem 1rem', borderRadius: '8px', background: '#0f172a', color: '#93c5fd', fontSize: '0.85rem', overflowX: 'auto' }}>{question.starterCode}</pre>
-                            )}
-                          </div>
                         ) : null}
                       </div>
                     ))
@@ -2312,13 +2050,7 @@ export default function TeacherPage() {
                       <div key={index} className="question-display-item" style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '1rem 1.25rem', marginBottom: '0.75rem', boxShadow: '0 4px 14px rgba(0,0,0,.06)' }}>
                         <div className="question-display-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.75rem', marginBottom: '.5rem' }}>
                           <h4 style={{ margin: 0 }}>Question {index + 1} {typeof question.marks !== 'undefined' ? `(Marks: ${question.marks})` : ''}</h4>
-                          {/* fatma (old): <span className={`question-type-badge type-${question.type}`} style={{ padding: '.25rem .5rem', borderRadius: '999px', border: '1px solid #e5e7eb', fontSize: '.75rem', fontWeight: 700 }}>{question.type === 'mcq' ? 'Multiple Choice' : question.type === 'true_false' ? 'True/False' : 'Fill in the Blank'}</span> */}
-                          {/* fatma: Show Coding badge in quiz-viewer */}
-                          <span className={`question-type-badge type-${question.type}`} style={{ padding: '.25rem .5rem', borderRadius: '999px', border: '1px solid #e5e7eb', fontSize: '.75rem', fontWeight: 700 }}>
-                            {/* fatma (old): {question.type === 'mcq' ? 'Multiple Choice' : question.type === 'true_false' ? 'True/False' : question.type === 'coding' ? `Coding (${question.language === 'cpp' ? 'C++' : 'Python'})` : 'Fill in the Blank'} */}
-                            {/* fatma: Display any programming language in quiz-viewer */}
-                            {question.type === 'mcq' ? 'Multiple Choice' : question.type === 'true_false' ? 'True/False' : question.type === 'coding' ? `Coding (${question.language || 'Code'})` : 'Fill in the Blank'}
-                          </span>
+                          <span className={`question-type-badge type-${question.type}`} style={{ padding: '.25rem .5rem', borderRadius: '999px', border: '1px solid #e5e7eb', fontSize: '.75rem', fontWeight: 700 }}>{question.type === 'mcq' ? 'Multiple Choice' : question.type === 'true_false' ? 'True/False' : 'Fill in the Blank'}</span>
                         </div>
                         <div className="question-stem" style={{ padding: '.5rem .75rem', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', marginBottom: '.75rem' }} dangerouslySetInnerHTML={{ __html: renderRichText(question.question) }} />
                         {question.type === 'mcq' && question.options ? (
@@ -2339,19 +2071,6 @@ export default function TeacherPage() {
                         ) : null}
                         {question.type === 'fill_blank' ? (
                           <div className="fill-blank-answer" style={{ padding: '.5rem .75rem', border: '1px solid #e5e7eb', borderRadius: '6px', background: '#fff' }}><strong>Answer:</strong> <span dangerouslySetInnerHTML={{ __html: renderRichText(question.correct) }} /></div>
-                        ) : null}
-                        {/* fatma: Display coding question starter code in quiz-viewer */}
-                        {question.type === 'coding' ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                            <span style={{ alignSelf: 'flex-start', padding: '0.2rem 0.65rem', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700, background: '#eef2ff', color: '#4338ca' }}>
-                              {/* fatma (old): {'</>'} {question.language === 'cpp' ? 'C++' : 'Python'} · Manual Grading */}
-                              {/* fatma: Display any programming language in quiz-viewer */}
-                              {'</>'} {question.language || 'Code'} · Manual Grading
-                            </span>
-                            {question.starterCode && (
-                              <pre style={{ margin: 0, padding: '0.75rem 1rem', borderRadius: '8px', background: '#0f172a', color: '#93c5fd', fontSize: '0.85rem', overflowX: 'auto' }}>{question.starterCode}</pre>
-                            )}
-                          </div>
                         ) : null}
                       </div>
                     ))
@@ -3235,218 +2954,6 @@ export default function TeacherPage() {
           onCancel={handleModalCancel}
           isActive={isModalActive}
         />
-
-        {/* fatma: Coding Submissions Review & Manual Grading Modal */}
-        {codingReviewModalOpen && (
-          <div style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.65)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1.5rem'
-          }}>
-            <div style={{
-              background: '#ffffff',
-              borderRadius: '20px',
-              width: '100%',
-              maxWidth: '960px',
-              maxHeight: '90vh',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-            }}>
-              <div style={{
-                padding: '1.25rem 1.75rem',
-                borderBottom: '1px solid #e2e8f0',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                background: '#f8fafc'
-              }}>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
-                    {'</>'} Review Coding Submissions — {codingReviewExam?.title}
-                  </h2>
-                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem', color: '#64748b' }}>
-                    {/* fatma (old): Review student Python / C++ code, assign marks, and provide feedback */}
-                    {/* fatma: Support any programming language in modal subtitle */}
-                    Review student code submissions, assign marks, and provide feedback
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCodingReviewModalOpen(false)}
-                  style={{
-                    border: 'none',
-                    background: '#e2e8f0',
-                    color: '#334155',
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '10px',
-                    fontSize: '1.2rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-
-              <div style={{ padding: '0.9rem 1.75rem', borderBottom: '1px solid #e2e8f0', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                {[
-                  { id: 'all', label: `All (${codingSubmissions.length})` },
-                  { id: 'pending', label: `Pending (${codingSubmissions.filter(s => !s.isGraded).length})` },
-                  { id: 'graded', label: `Graded (${codingSubmissions.filter(s => s.isGraded).length})` }
-                ].map(tab => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setCodingFilter(tab.id)}
-                    style={{
-                      padding: '0.45rem 0.9rem',
-                      borderRadius: '999px',
-                      border: '1px solid',
-                      borderColor: codingFilter === tab.id ? '#4338ca' : '#e2e8f0',
-                      background: codingFilter === tab.id ? '#eef2ff' : '#ffffff',
-                      color: codingFilter === tab.id ? '#3730a3' : '#475569',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              <div style={{ padding: '1.5rem 1.75rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                {codingReviewLoading ? (
-                  <div style={{ textAlign: 'center', padding: '3rem', color: '#64748b', fontWeight: 600 }}>
-                    Loading coding submissions...
-                  </div>
-                ) : codingSubmissions.filter(s => codingFilter === 'all' ? true : codingFilter === 'pending' ? !s.isGraded : s.isGraded).length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '3rem', color: '#64748b' }}>
-                    No coding submissions found for this filter.
-                  </div>
-                ) : (
-                  codingSubmissions
-                    .filter(s => codingFilter === 'all' ? true : codingFilter === 'pending' ? !s.isGraded : s.isGraded)
-                    .map(sub => {
-                      const key = `${sub.accountId}_${sub.questionId}`
-                      const edit = codingGradeEdits[key] || { assignedMark: sub.assignedMark ?? 0, feedback: sub.feedback ?? '' }
-                      const lines = (sub.studentCode || '').split('\n')
-                      return (
-                        <div key={key} style={{
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '16px',
-                          padding: '1.25rem',
-                          background: '#ffffff',
-                          boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
-                        }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
-                            <div>
-                              <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0f172a' }}>{sub.studentName}</div>
-                              <div style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '0.15rem' }} dangerouslySetInnerHTML={{ __html: renderRichText(sub.questionTitle) }} />
-                            </div>
-                            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                              {/* fatma (old): <span style={{ padding: '0.25rem 0.65rem', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700, background: sub.language === 'cpp' ? '#e0f2fe' : '#fef9c3', color: sub.language === 'cpp' ? '#0369a1' : '#854d0e' }}>
-                                {sub.language === 'cpp' ? 'C++' : 'Python'}
-                              </span> */}
-                              {/* fatma: Display any programming language in submissions modal */}
-                              <span style={{ padding: '0.25rem 0.65rem', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700, background: '#e0f2fe', color: '#0369a1' }}>
-                                {sub.language || 'Code'}
-                              </span>
-                              <span style={{ padding: '0.25rem 0.65rem', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700, background: sub.isGraded ? '#dcfce7' : '#fef3c7', color: sub.isGraded ? '#166534' : '#92400e' }}>
-                                {sub.isGraded ? `Graded: ${sub.assignedMark}/${sub.maxMark}` : `Pending (Max: ${sub.maxMark})`}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div style={{
-                            background: '#0f172a',
-                            color: '#e2e8f0',
-                            padding: '0.85rem 1rem',
-                            borderRadius: '10px',
-                            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                            fontSize: '0.86rem',
-                            lineHeight: 1.55,
-                            overflowX: 'auto',
-                            marginBottom: '1rem'
-                          }}>
-                            {sub.studentCode ? lines.map((line, idx) => (
-                              <div key={idx} style={{ display: 'flex', gap: '1rem' }}>
-                                <span style={{ color: '#64748b', userSelect: 'none', minWidth: '1.5rem', textAlign: 'right' }}>{idx + 1}</span>
-                                <span style={{ whiteSpace: 'pre' }}>{line}</span>
-                              </div>
-                            )) : (
-                              <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No code submitted.</span>
-                            )}
-                          </div>
-
-                          <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr auto', gap: '0.75rem', alignItems: 'end' }}>
-                            <div>
-                              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '0.35rem' }}>
-                                Marks (0 – {sub.maxMark})
-                              </label>
-                              <input
-                                type="number"
-                                min={0}
-                                max={sub.maxMark}
-                                step="0.5"
-                                value={edit.assignedMark}
-                                onChange={(e) => setCodingGradeEdits(prev => ({
-                                  ...prev,
-                                  [key]: { ...edit, assignedMark: e.target.value }
-                                }))}
-                                style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontWeight: 700, boxSizing: 'border-box' }}
-                              />
-                            </div>
-                            <div>
-                              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '0.35rem' }}>
-                                Teacher Feedback
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="Write feedback for the student..."
-                                value={edit.feedback}
-                                onChange={(e) => setCodingGradeEdits(prev => ({
-                                  ...prev,
-                                  [key]: { ...edit, feedback: e.target.value }
-                                }))}
-                                style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '10px', border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }}
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              disabled={codingSavingKey === key}
-                              onClick={() => saveCodingGrade(sub)}
-                              style={{
-                                padding: '0.6rem 1.15rem',
-                                borderRadius: '10px',
-                                border: 'none',
-                                background: '#dc2626',
-                                color: '#ffffff',
-                                fontWeight: 700,
-                                cursor: codingSavingKey === key ? 'not-allowed' : 'pointer',
-                                opacity: codingSavingKey === key ? 0.6 : 1
-                              }}
-                            >
-                              {codingSavingKey === key ? 'Saving...' : 'Save Grade'}
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    })
-                )}
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </ErrorBoundary>
   )
