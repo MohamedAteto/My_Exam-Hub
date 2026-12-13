@@ -80,6 +80,18 @@ export default function QuizInterface({
     return { __html: html }
   }
 
+  // fatma: Helper to format any programming language name cleanly
+  const formatLanguageLabel = (lang) => {
+    if (!lang || !String(lang).trim()) return 'Code'
+    const lower = String(lang).trim().toLowerCase()
+    if (lower === 'cpp' || lower === 'c++') return 'C++'
+    if (lower === 'csharp' || lower === 'c#') return 'C#'
+    if (lower === 'js' || lower === 'javascript') return 'JavaScript'
+    if (lower === 'ts' || lower === 'typescript') return 'TypeScript'
+    if (lower === 'python' || lower === 'py') return 'Python'
+    return String(lang).trim()
+  }
+
   // ════════════════════════════════════════════════════════════════════
   // REVIEW MODE — unchanged all-questions layout with correct/incorrect
   // ════════════════════════════════════════════════════════════════════
@@ -237,9 +249,34 @@ export default function QuizInterface({
             <span style={questionNumberBadgeStyle}>
               {currentQuestionIndex + 1}
             </span>
-            <span style={questionTypeStyle}>
+            {/* fatma (old): <span style={questionTypeStyle}>
               {(currentQuestion.type || '').toUpperCase()}
-            </span>
+            </span> */}
+            {/* fatma: Display friendly Coding Question + language badge when type is coding */}
+            {currentQuestion.type === 'coding' ? (
+              <>
+                <span style={{ ...questionTypeStyle, background: '#eef2ff', color: '#4338ca' }}>
+                  {'</>'} Coding Question
+                </span>
+                <span style={{
+                  padding: '0.25rem 0.7rem',
+                  borderRadius: '999px',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  background: '#e0f2fe',
+                  color: '#0369a1',
+                  border: '1px solid rgba(0,0,0,0.06)'
+                }}>
+                  {/* fatma (old): {currentQuestion.language === 'cpp' ? 'C++' : 'Python'} */}
+                  {/* fatma: Display any programming language dynamically */}
+                  {formatLanguageLabel(currentQuestion.language)}
+                </span>
+              </>
+            ) : (
+              <span style={questionTypeStyle}>
+                {(currentQuestion.type || '').toUpperCase()}
+              </span>
+            )}
             {currentQuestion.marks && (
               <span style={marksBadgeStyle}>
                 {currentQuestion.marks} Mark{currentQuestion.marks !== 1 ? 's' : ''}
@@ -500,6 +537,145 @@ function ActiveAnswerInput({ question, currentAnswer, onAnswerChange, renderRich
     )
   }
 
+  // fatma: Added coding question input UI matching Exam-Hub mockup (starter code + solution editor + Clear button)
+  if (question.type === 'coding') {
+    const starterLines = (question.starterCode || '').split('\n')
+    const handleKeyDown = (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault()
+        const start = e.target.selectionStart
+        const end = e.target.selectionEnd
+        const nextVal = currentAnswer.substring(0, start) + '    ' + currentAnswer.substring(end)
+        onAnswerChange(qid, nextVal)
+        setTimeout(() => {
+          e.target.selectionStart = e.target.selectionEnd = start + 4
+        }, 0)
+      }
+    }
+
+    return (
+      <div className="coding-question-input" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {question.starterCode && question.starterCode.trim() !== '' && (
+          <div style={{
+            border: '1px solid #e2e8f0',
+            borderRadius: '12px',
+            overflow: 'hidden',
+            background: '#f8fafc'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '0.6rem 1rem',
+              borderBottom: '1px solid #e2e8f0',
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              color: '#334155'
+            }}>
+              <span>📄 Starter Code (Optional)</span>
+              <button
+                type="button"
+                onClick={() => onAnswerChange(qid, question.starterCode)}
+                style={{
+                  padding: '0.25rem 0.65rem',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  borderRadius: '6px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#334155',
+                  cursor: 'pointer'
+                }}
+              >
+                Use Starter Code
+              </button>
+            </div>
+            <div style={{
+              background: '#0f172a',
+              color: '#e2e8f0',
+              padding: '0.85rem 1rem',
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+              fontSize: '0.88rem',
+              lineHeight: 1.55,
+              overflowX: 'auto'
+            }}>
+              {starterLines.map((line, idx) => (
+                <div key={idx} style={{ display: 'flex', gap: '1rem' }}>
+                  <span style={{ color: '#64748b', userSelect: 'none', minWidth: '1.5rem', textAlign: 'right' }}>
+                    {idx + 1}
+                  </span>
+                  <span style={{ whiteSpace: 'pre', color: '#93c5fd' }}>{line}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={{
+          border: '1px solid #e2e8f0',
+          borderRadius: '12px',
+          overflow: 'hidden',
+          background: '#ffffff'
+        }}>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '0.6rem 1rem',
+            borderBottom: '1px solid #e2e8f0',
+            background: '#f8fafc',
+            fontSize: '0.85rem',
+            fontWeight: 700,
+            color: '#334155'
+          }}>
+            {/* fatma (old): <span>💻 Your Solution ({question.language === 'cpp' ? 'C++' : 'Python'})</span> */}
+            {/* fatma: Show dynamic language label in solution header */}
+            <span>💻 Your Solution ({question.language || 'Code'})</span>
+            <button
+              type="button"
+              onClick={() => onAnswerChange(qid, '')}
+              style={{
+                padding: '0.25rem 0.7rem',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                borderRadius: '8px',
+                border: '1px solid #e2e8f0',
+                background: '#ffffff',
+                color: '#475569',
+                cursor: 'pointer'
+              }}
+            >
+              ↺ Clear
+            </button>
+          </div>
+          <textarea
+            value={currentAnswer}
+            onChange={(e) => onAnswerChange(qid, e.target.value)}
+            onKeyDown={handleKeyDown}
+            // fatma (old): placeholder={`Write or paste your ${question.language === 'cpp' ? 'C++' : 'Python'} code here...`}
+            // fatma: Dynamic language placeholder
+            placeholder={`Write or paste your ${question.language || ''} code here...`.replace(/\s+/g, ' ')}
+            rows={10}
+            spellCheck={false}
+            style={{
+              width: '100%',
+              padding: '1rem',
+              border: 'none',
+              outline: 'none',
+              resize: 'vertical',
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+              fontSize: '0.92rem',
+              lineHeight: 1.6,
+              color: '#0f172a',
+              background: '#ffffff',
+              boxSizing: 'border-box'
+            }}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return null
 }
 
@@ -619,6 +795,87 @@ function ReviewAnswerDisplay({ question, index, renderRichText }) {
             ? '✓ Correct!'
             : <span>✗ Your answer: "{question.userAnswer || 'No answer'}" | Correct: <span dangerouslySetInnerHTML={renderRichText(question.correct)} /></span>}
         </div>
+      </div>
+    )
+  }
+
+  // fatma: Added coding question review display showing student code, assigned marks, and teacher feedback
+  if (question.type === 'coding') {
+    const codeLines = (question.userAnswer || '').split('\n')
+    return (
+      <div className="coding-review" style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <span style={{
+            padding: '0.25rem 0.65rem',
+            borderRadius: '999px',
+            fontSize: '0.78rem',
+            fontWeight: 700,
+            background: '#e0f2fe',
+            color: '#0369a1'
+          }}>
+            {/* fatma (old): {question.language === 'cpp' ? 'C++' : 'Python'} */}
+            {/* fatma: Display any programming language in review */}
+            {question.language || 'Code'}
+          </span>
+          {question.isGraded ? (
+            <span style={{
+              padding: '0.25rem 0.75rem',
+              borderRadius: '999px',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              background: '#dcfce7',
+              color: '#166534'
+            }}>
+              ✓ Graded: {question.assignedMark ?? 0} / {question.marks || 1} Marks
+            </span>
+          ) : (
+            <span style={{
+              padding: '0.25rem 0.75rem',
+              borderRadius: '999px',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              background: '#fef3c7',
+              color: '#92400e'
+            }}>
+              ⏳ Pending Teacher Review
+            </span>
+          )}
+        </div>
+
+        <div style={{
+          background: '#0f172a',
+          color: '#e2e8f0',
+          padding: '0.85rem 1rem',
+          borderRadius: '10px',
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          fontSize: '0.88rem',
+          lineHeight: 1.55,
+          overflowX: 'auto'
+        }}>
+          {question.userAnswer ? codeLines.map((line, idx) => (
+            <div key={idx} style={{ display: 'flex', gap: '1rem' }}>
+              <span style={{ color: '#64748b', userSelect: 'none', minWidth: '1.5rem', textAlign: 'right' }}>
+                {idx + 1}
+              </span>
+              <span style={{ whiteSpace: 'pre' }}>{line}</span>
+            </div>
+          )) : (
+            <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No code submitted.</span>
+          )}
+        </div>
+
+        {question.isGraded && question.feedback && (
+          <div style={{
+            background: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+            borderRadius: '10px',
+            padding: '0.75rem 1rem',
+            color: '#166534',
+            fontSize: '0.9rem'
+          }}>
+            <strong>Teacher Feedback:</strong> {question.feedback}
+          </div>
+        )}
       </div>
     )
   }

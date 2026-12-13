@@ -497,10 +497,12 @@ export default function StudentPage() {
       const response = await api.get(`/studentexamanswer/student/${userId}/exam/${exam.examId || exam.id}/questions`)
       const examData = response.data
 
-      // Map raw questions to the structure QuizInterface expects
-      const mappedQuestions = (examData.questions || []).map(q => {
+        const mappedQuestions = (examData.questions || []).map(q => {
         const options = [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean)
-        const type = options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'
+        // fatma (old): const type = options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'
+        // fatma: Detect coding questions via usedOptions === 99
+        const isCoding = q.usedOptions === 99
+        const type = isCoding ? 'coding' : (options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill')
 
         let correct = q.correctAnswer
 
@@ -517,11 +519,21 @@ export default function StudentPage() {
           correct = String(q.correctAnswer).toLowerCase().trim() === 'true'
         }
 
+        // fatma (old): return {
+        // fatma (old):   id: q.questionId,
+        // fatma (old):   question: q.questionTitle,
+        // fatma (old):   type: type,
+        // fatma (old):   options: options,
+        // fatma (old):   correct: correct,
         return {
           id: q.questionId,
           question: q.questionTitle,
           type: type,
-          options: options,
+          options: isCoding ? [] : options,
+          // fatma (old): language: isCoding ? (q.optionA || 'python') : undefined,
+          // fatma: Allow any programming language from optionA
+          language: isCoding ? (q.optionA || 'Code') : undefined,
+          starterCode: isCoding ? (q.optionB || '') : undefined,    // fatma: Optional starter code
           correct: correct,
           marks: q.mark || 1
         }
@@ -781,7 +793,10 @@ export default function StudentPage() {
 
       const mappedQuestions = (examData.questions || []).map(q => {
         const options = [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean)
-        const type = options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'
+        // fatma (old): const type = options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'
+        // fatma: Detect coding questions via usedOptions === 99 in review mode
+        const isCoding = q.usedOptions === 99
+        const type = isCoding ? 'coding' : (options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill')
 
         let correct = q.correctAnswer
         let userAnswer = q.userAnswer
@@ -803,11 +818,26 @@ export default function StudentPage() {
           userAnswer = String(q.userAnswer).toLowerCase().trim() === 'true'
         }
 
+        // fatma (old): return {
+        // fatma (old):   id: q.questionId,
+        // fatma (old):   question: q.questionTitle,
+        // fatma (old):   type: type,
+        // fatma (old):   options: options,
+        // fatma (old):   correct: correct,
+        // fatma (old):   userAnswer: userAnswer,
+        // fatma (old):   isCorrect: q.isCorrect,
+        // fatma (old):   marks: q.mark || 1
+        // fatma (old): }
         return {
           id: q.questionId,
           question: q.questionTitle,
           type: type,
-          options: options,
+          options: isCoding ? [] : options,
+          language: isCoding ? (q.optionA || 'python') : undefined, // fatma: Coding language
+          starterCode: isCoding ? (q.optionB || '') : undefined,    // fatma: Optional starter code
+          assignedMark: q.assignedMark,                            // fatma: Teacher-assigned mark
+          feedback: q.feedback,                                    // fatma: Teacher feedback
+          isGraded: q.isGraded,                                    // fatma: Manual grading status
           correct: correct,
           userAnswer: userAnswer,
           isCorrect: q.isCorrect,
@@ -884,11 +914,23 @@ export default function StudentPage() {
           correctIndex = options.findIndex(opt => opt === q.correctAnswer)
         }
 
+        // fatma (old): return {
+        // fatma (old):   id: q.questionId,
+        // fatma (old):   question: q.questionTitle,
+        // fatma (old):   type: options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill',
+        // fatma (old):   options: options,
+        // fatma (old):   correct: correctIndex >= 0 ? correctIndex : q.correctAnswer,
+        // fatma (old):   marks: q.mark || 1
+        // fatma (old): }
+        // fatma: Detect coding questions via usedOptions === 99
+        const isCoding = q.usedOptions === 99
         return {
           id: q.questionId,
           question: q.questionTitle,
-          type: options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill',
-          options: options,
+          type: isCoding ? 'coding' : (options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'),
+          options: isCoding ? [] : options,
+          language: isCoding ? (q.optionA || 'python') : undefined,
+          starterCode: isCoding ? (q.optionB || '') : undefined,
           correct: correctIndex >= 0 ? correctIndex : q.correctAnswer,
           marks: q.mark || 1
         }
@@ -925,13 +967,30 @@ export default function StudentPage() {
         // Fix: Map user answer (which might be text) to index
         const userAnswerIndex = options.findIndex(opt => opt === q.userAnswer)
 
+        // fatma (old): return {
+        // fatma (old):   id: q.questionId,
+        // fatma (old):   question: q.questionTitle,
+        // fatma (old):   type: options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill',
+        // fatma (old):   options: options,
+        // fatma (old):   correct: correctIndex >= 0 ? correctIndex : q.correctAnswer, // Keep original if not index
+        // fatma (old):   userAnswer: userAnswerIndex >= 0 ? userAnswerIndex : q.userAnswer,
+        // fatma (old):   isCorrect: q.isCorrect,
+        // fatma (old):   marks: q.mark || 1
+        // fatma (old): }
+        // fatma: Detect coding questions via usedOptions === 99
+        const isCoding = q.usedOptions === 99
         return {
           id: q.questionId,
           question: q.questionTitle,
-          type: options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill',
-          options: options,
+          type: isCoding ? 'coding' : (options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'),
+          options: isCoding ? [] : options,
+          language: isCoding ? (q.optionA || 'python') : undefined,
+          starterCode: isCoding ? (q.optionB || '') : undefined,
+          assignedMark: q.assignedMark,
+          feedback: q.feedback,
+          isGraded: q.isGraded,
           correct: correctIndex >= 0 ? correctIndex : q.correctAnswer, // Keep original if not index
-          userAnswer: userAnswerIndex >= 0 ? userAnswerIndex : q.userAnswer,
+          userAnswer: isCoding ? q.userAnswer : (userAnswerIndex >= 0 ? userAnswerIndex : q.userAnswer),
           isCorrect: q.isCorrect,
           marks: q.mark || 1
         }
