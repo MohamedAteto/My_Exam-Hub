@@ -136,7 +136,7 @@ public partial class ElsewedySchoolSysDbDevContext : DbContext
 
     public virtual DbSet<Wheeler> Wheelers { get; set; }
 
-    
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.UseCollation("Arabic_100_CI_AI");
