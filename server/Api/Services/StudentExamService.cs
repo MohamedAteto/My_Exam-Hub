@@ -260,6 +260,13 @@ public class StudentExamService : IStudentExamService
 
             if (alreadySubmitted)
                 return (null, "You have already submitted this exam. Use the review endpoint to see your results.", 403);
+
+            // Exam availability window — students may only access the exam between StartDate and EndDate
+            var now = DateTime.UtcNow;
+            if (exam.StartDate.HasValue && now < exam.StartDate.Value)
+                return (null, "This exam has not started yet.", 403);
+            if (exam.EndDate.HasValue && now > exam.EndDate.Value)
+                return (null, "This exam has ended and can no longer be taken.", 403);
         }
 
         await PopulateExamQuestionsAsync(new List<ExamDetail> { exam });
@@ -312,6 +319,13 @@ public class StudentExamService : IStudentExamService
         var exam = await _context.ExamDetails.FirstOrDefaultAsync(e => e.ExamId == dto.ExamId);
         if (exam == null)
             throw new KeyNotFoundException("Exam not found.");
+
+        // Exam availability window — submissions are only accepted between StartDate and EndDate
+        var nowUtc = DateTime.UtcNow;
+        if (exam.StartDate.HasValue && nowUtc < exam.StartDate.Value)
+            throw new InvalidOperationException("This exam has not started yet. Answers cannot be submitted.");
+        if (exam.EndDate.HasValue && nowUtc > exam.EndDate.Value)
+            throw new InvalidOperationException("This exam has ended. Answers can no longer be submitted.");
 
         await PopulateExamQuestionsAsync(new List<ExamDetail> { exam });
 

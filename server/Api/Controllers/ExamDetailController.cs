@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuizesApi.DTOs;
@@ -167,6 +166,22 @@ namespace QuizesApi.Controllers
                 if (!accountExists)
                     return BadRequest(new { message = $"Account with ID {accountId} does not exist." });
 
+                // ---- Validation: title is required and must be unique ----
+                if (string.IsNullOrWhiteSpace(dto.Title))
+                    return BadRequest(new { message = "Exam title is required." });
+
+                var normalizedTitle = dto.Title.Trim();
+                bool titleExists = await _context.ExamDetails
+                    .AnyAsync(e => e.Title != null && e.Title.Trim().ToLower() == normalizedTitle.ToLower());
+                if (titleExists)
+                    return Conflict(new { message = $"An exam with the title \"{normalizedTitle}\" already exists. Exam titles must be unique." });
+
+                // ---- Validation: dates must be provided and ordered ----
+                if (dto.StartDate == default || dto.EndDate == default)
+                    return BadRequest(new { message = "Exam start and end dates are required." });
+                if (dto.EndDate <= dto.StartDate)
+                    return BadRequest(new { message = "Exam end date must be later than the start date." });
+
                 // Resolve class IDs
                 var classIdsToProcess = new List<long>();
                 if (dto.ClassIds != null && dto.ClassIds.Count > 0)
@@ -189,7 +204,30 @@ namespace QuizesApi.Controllers
                 if (classIdsToProcess.Count == 0)
                     return BadRequest(new { message = "At least one class must be selected." });
 
-                _logger.LogInformation("[Create Exam] Creating exam for classes: {ClassIds}", string.Join(", ", classIdsToProcess));
+                // ---- Validation: class IDs must exist and be de-duplicated ----
+                var distinctClassIds = classIdsToProcess.Distinct().ToList();
+                var existingClassIds = await _context.TblClasses
+                    .Where(c => distinctClassIds.Contains(c.Id))
+                    .Select(c => c.Id)
+                    .ToListAsync();
+                var invalidClassIds = distinctClassIds.Except(existingClassIds).ToList();
+                if (invalidClassIds.Any())
+                    return BadRequest(new { message = $"The following class IDs do not exist: {string.Join(", ", invalidClassIds)}" });
+
+                // ---- Validation: question IDs must exist and be de-duplicated ----
+                var distinctQuestionIds = (dto.QuestionIds ?? new List<long>()).Where(id => id > 0).Distinct().ToList();
+                if (distinctQuestionIds.Any())
+                {
+                    var existingQuestionIds = await _context.QuestionBanks
+                        .Where(q => distinctQuestionIds.Contains(q.QuestionId))
+                        .Select(q => q.QuestionId)
+                        .ToListAsync();
+                    var invalidQuestionIds = distinctQuestionIds.Except(existingQuestionIds).ToList();
+                    if (invalidQuestionIds.Any())
+                        return BadRequest(new { message = $"The following question IDs do not exist: {string.Join(", ", invalidQuestionIds)}" });
+                }
+
+                _logger.LogInformation("[Create Exam] Creating exam for classes: {ClassIds}", string.Join(", ", distinctClassIds));
 
                 var newExam = new ExamDetail
                 {
@@ -203,7 +241,7 @@ namespace QuizesApi.Controllers
                     SubjectId = dto.SubjectId
                 };
 
-                await _repo.AddAsync(newExam, dto.QuestionIds, classIdsToProcess);
+                await _repo.AddAsync(newExam, distinctQuestionIds, distinctClassIds);
 
                 var savedExam = await _repo.GetByIdAsync(newExam.ExamId);
                 if (savedExam == null) return NotFound();
@@ -240,6 +278,22 @@ namespace QuizesApi.Controllers
                 var exam = await _repo.GetByIdAsync(id);
                 if (exam == null) return NotFound();
 
+                // ---- Validation: title is required and must be unique (excluding this exam) ----
+                if (string.IsNullOrWhiteSpace(dto.Title))
+                    return BadRequest(new { message = "Exam title is required." });
+
+                var normalizedTitle = dto.Title.Trim();
+                bool titleExists = await _context.ExamDetails
+                    .AnyAsync(e => e.ExamId != id && e.Title != null && e.Title.Trim().ToLower() == normalizedTitle.ToLower());
+                if (titleExists)
+                    return Conflict(new { message = $"An exam with the title \"{normalizedTitle}\" already exists. Exam titles must be unique." });
+
+                // ---- Validation: dates must be provided and ordered ----
+                if (dto.StartDate == default || dto.EndDate == default)
+                    return BadRequest(new { message = "Exam start and end dates are required." });
+                if (dto.EndDate <= dto.StartDate)
+                    return BadRequest(new { message = "Exam end date must be later than the start date." });
+
                 exam.Title = dto.Title;
                 exam.ExamSubject = dto.ExamSubject;
                 exam.ExamDescription = dto.ExamDescription;
@@ -254,7 +308,33 @@ namespace QuizesApi.Controllers
                 else if (dto.ClassId.HasValue)
                     classIds.Add(dto.ClassId.Value);
 
-                await _repo.UpdateAsync(exam, dto.QuestionIds, classIds);
+                // ---- Validation: class IDs must exist and be de-duplicated ----
+                var distinctClassIds = classIds.Distinct().ToList();
+                if (distinctClassIds.Any())
+                {
+                    var existingClassIds = await _context.TblClasses
+                        .Where(c => distinctClassIds.Contains(c.Id))
+                        .Select(c => c.Id)
+                        .ToListAsync();
+                    var invalidClassIds = distinctClassIds.Except(existingClassIds).ToList();
+                    if (invalidClassIds.Any())
+                        return BadRequest(new { message = $"The following class IDs do not exist: {string.Join(", ", invalidClassIds)}" });
+                }
+
+                // ---- Validation: question IDs must exist and be de-duplicated ----
+                var distinctQuestionIds = (dto.QuestionIds ?? new List<long>()).Where(id2 => id2 > 0).Distinct().ToList();
+                if (distinctQuestionIds.Any())
+                {
+                    var existingQuestionIds = await _context.QuestionBanks
+                        .Where(q => distinctQuestionIds.Contains(q.QuestionId))
+                        .Select(q => q.QuestionId)
+                        .ToListAsync();
+                    var invalidQuestionIds = distinctQuestionIds.Except(existingQuestionIds).ToList();
+                    if (invalidQuestionIds.Any())
+                        return BadRequest(new { message = $"The following question IDs do not exist: {string.Join(", ", invalidQuestionIds)}" });
+                }
+
+                await _repo.UpdateAsync(exam, distinctQuestionIds, distinctClassIds);
                 await _repo.SaveChangesAsync();
 
                 var updatedExam = await _repo.GetByIdAsync(id);

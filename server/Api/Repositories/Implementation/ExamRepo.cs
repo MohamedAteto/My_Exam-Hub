@@ -108,8 +108,9 @@ public class ExamRepo : IExamRepo
 
         await _context.ExamDetails.AddAsync(exam);
         await _context.SaveChangesAsync(); // Save to get ExamId
-        
-        foreach (var qId in questionIds)
+
+        // De-duplicate question IDs so the same question is never linked twice
+        foreach (var qId in questionIds.Distinct())
         {
             var link = new ExamQuestionBank
             {

@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuizesApi.DTOs;
@@ -350,6 +349,12 @@ public class DashboardController : ControllerBase
     {
         try
         {
+            // Validate date range
+            if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            {
+                return BadRequest(new { message = "Start date must be before or equal to end date" });
+            }
+
             var filters = new LeaderboardFilterDto
             {
                 GradeId = gradeId,
