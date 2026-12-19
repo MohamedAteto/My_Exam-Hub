@@ -7,7 +7,9 @@ public partial class Application
 {
     public long Id { get; set; }
 
-    public long CourseRoundId { get; set; }
+    public long AccountId { get; set; }
+
+    public long CourseId { get; set; }
 
     public DateTime ApplicationDate { get; set; }
 
@@ -32,10 +34,4 @@ public partial class Application
     public string? Answer9 { get; set; }
 
     public string? Answer10 { get; set; }
-
-    public long AccountId { get; set; }
-
-    public virtual Account Account { get; set; } = null!;
-
-    public virtual CourseRound CourseRound { get; set; } = null!;
 }

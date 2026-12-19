@@ -17,8 +17,6 @@ public partial class Status
 
     public virtual ICollection<AdmissionProfile> AdmissionProfiles { get; set; } = new List<AdmissionProfile>();
 
-    public virtual ICollection<AttendanceRecord> AttendanceRecords { get; set; } = new List<AttendanceRecord>();
-
     public virtual ICollection<CapstoneSupervisorExtension> CapstoneSupervisorExtensions { get; set; } = new List<CapstoneSupervisorExtension>();
 
     public virtual ICollection<EmploymentRequest> EmploymentRequests { get; set; } = new List<EmploymentRequest>();
@@ -27,17 +25,11 @@ public partial class Status
 
     public virtual ICollection<Login> Logins { get; set; } = new List<Login>();
 
-    public virtual ICollection<Phase> PhaseCommittees { get; set; } = new List<Phase>();
-
-    public virtual ICollection<Phase> PhaseStatuses { get; set; } = new List<Phase>();
-
     public virtual ICollection<Project> Projects { get; set; } = new List<Project>();
 
     public virtual ICollection<ReportSpecialist> ReportSpecialists { get; set; } = new List<ReportSpecialist>();
 
     public virtual ICollection<Report> Reports { get; set; } = new List<Report>();
-
-    public virtual ICollection<ReviewerSupervisorClassAssignment> ReviewerSupervisorClassAssignments { get; set; } = new List<ReviewerSupervisorClassAssignment>();
 
     public virtual ICollection<ReviewerSupervisorExtension> ReviewerSupervisorExtensions { get; set; } = new List<ReviewerSupervisorExtension>();
 
@@ -58,4 +50,6 @@ public partial class Status
     public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
 
     public virtual ICollection<TicketType> TicketTypes { get; set; } = new List<TicketType>();
+
+    public virtual ICollection<ExamDetail> ExamDetails { get; set; } = new List<ExamDetail>();
 }

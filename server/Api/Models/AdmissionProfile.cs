@@ -63,12 +63,6 @@ public partial class AdmissionProfile
 
     public string? PreferencesSheetPath { get; set; }
 
-    public DateOnly? CreatedAt { get; set; }
-
-    public string? Metadata { get; set; }
-
-    public string? StudentCode { get; set; }
-
     public virtual Account Account { get; set; } = null!;
 
     public virtual Status Status { get; set; } = null!;

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QuizesApi.DTOs;
 using QuizesApi.Models;
@@ -109,8 +109,9 @@ namespace QuizesApi.Controllers
                     CorrectAnswer = dto.CorrectAnswer,
                     QuestionSubject = dto.QuestionSubject,
                     Mark = dto.Mark,
-                    AccountId = accountId,
+                    AccountId = accountId > 0 ? accountId : null,
                     GradeId = dto.GradeId,
+                    ClassId = dto.ClassId,
                     BankTitle = dto.BankTitle,
                     BankDescription = dto.BankDescription,
                     BankKey = dto.BankKey
@@ -195,8 +196,9 @@ namespace QuizesApi.Controllers
                             OptionD = row.Cell(8).GetValue<string>(),
                             UsedOptions = 4,
                             QuestionSubject = "Uploaded",
-                            AccountId = accountId,
+                            AccountId = accountId > 0 ? accountId : null,
                             GradeId = gradeId,
+                            ClassId = classId
                         };
 
                         await _repo.AddAsync(q);
@@ -258,12 +260,13 @@ namespace QuizesApi.Controllers
                 question.QuestionSubject = dto.QuestionSubject;
                 question.Mark = dto.Mark;
                 question.GradeId = dto.GradeId ?? question.GradeId;
+                question.ClassId = dto.ClassId ?? question.ClassId;
                 question.BankTitle = dto.BankTitle ?? question.BankTitle;
                 question.BankDescription = dto.BankDescription ?? question.BankDescription;
                 question.BankKey = dto.BankKey ?? question.BankKey;
 
                 if (dto.AccountId.HasValue && dto.AccountId.Value > 0)
-                    question.AccountId = dto.AccountId.Value;
+                    question.AccountId = dto.AccountId;
 
                 await _repo.UpdateAsync(question);
                 await _repo.SaveChangesAsync();
@@ -379,7 +382,8 @@ namespace QuizesApi.Controllers
             BankDescription = q.BankDescription,
             BankKey = q.BankKey,
             GradeId = q.GradeId,
-            AccountId = q.AccountId
+            AccountId = q.AccountId,
+            ClassId = q.ClassId
         };
     }
 }

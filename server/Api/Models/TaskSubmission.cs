@@ -29,14 +29,6 @@ public partial class TaskSubmission
 
     public string? ReviewerId { get; set; }
 
-    public bool IsOpenForResubmission { get; set; }
-
-    public DateTime? ResubmissionDeadline { get; set; }
-
-    public Guid? ResubmissionOperationId { get; set; }
-
-    public long? ResubmissionStatusId { get; set; }
-
     public virtual Grade? Grade { get; set; }
 
     public virtual TblTask Task { get; set; } = null!;

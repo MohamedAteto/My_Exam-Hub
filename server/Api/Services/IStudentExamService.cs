@@ -38,10 +38,6 @@ public interface IStudentExamService
     /// (double submission, invalid question IDs, etc.).
     /// </summary>
     Task<SubmitExamResultDto> SubmitStudentAnswersAsync(long accountId, StudentAnswerSubmitDto dto);
-
-    // fatma: Added methods for teachers to fetch and manually grade coding question submissions
-    Task<object> GetCodingSubmissionsForExamAsync(long examId);
-    Task<object> GradeCodingAnswerAsync(GradeCodingAnswerDto dto);
 }
 
 /// <summary>Result returned by SubmitStudentAnswersAsync.</summary>

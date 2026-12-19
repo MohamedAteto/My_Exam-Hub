@@ -12,4 +12,6 @@ public partial class Role
     public int? OrderNo { get; set; }
 
     public string? BusinessEntity { get; set; }
+
+    public virtual ICollection<Account> Accounts { get; set; } = new List<Account>();
 }

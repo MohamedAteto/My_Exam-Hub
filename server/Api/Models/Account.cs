@@ -31,19 +31,11 @@ public partial class Account
 
     public long StatusId { get; set; }
 
-    public virtual ICollection<AccountRole> AccountRoles { get; set; } = new List<AccountRole>();
-
     public virtual AdmissionProfile? AdmissionProfile { get; set; }
-
-    public virtual ICollection<Application> Applications { get; set; } = new List<Application>();
 
     public virtual ICollection<AttendanceRecord> AttendanceRecords { get; set; } = new List<AttendanceRecord>();
 
-    public virtual ICollection<Candidate> Candidates { get; set; } = new List<Candidate>();
-
     public virtual CapstoneSupervisorExtension? CapstoneSupervisorExtension { get; set; }
-
-    public virtual ICollection<CourseRoundInstructor> CourseRoundInstructors { get; set; } = new List<CourseRoundInstructor>();
 
     public virtual ICollection<Grade> Grades { get; set; } = new List<Grade>();
 
@@ -55,25 +47,15 @@ public partial class Account
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
-    public virtual ICollection<ProjectInterviewAudit> ProjectInterviewAudits { get; set; } = new List<ProjectInterviewAudit>();
-
-    public virtual ICollection<ProjectInterview> ProjectInterviewCreatedByAccounts { get; set; } = new List<ProjectInterview>();
-
-    public virtual ICollection<ProjectInterview> ProjectInterviewInterviewers { get; set; } = new List<ProjectInterview>();
-
-    public virtual ICollection<ProjectJudgingProfile> ProjectJudgingProfiles { get; set; } = new List<ProjectJudgingProfile>();
-
     public virtual ICollection<Project> Projects { get; set; } = new List<Project>();
 
     public virtual ICollection<Report> Reports { get; set; } = new List<Report>();
 
-    public virtual ICollection<ReviewerSupervisorClassAssignment> ReviewerSupervisorClassAssignments { get; set; } = new List<ReviewerSupervisorClassAssignment>();
-
     public virtual ReviewerSupervisorExtension? ReviewerSupervisorExtension { get; set; }
 
-    public virtual Status Status { get; set; } = null!;
+    public virtual Role Role { get; set; } = null!;
 
-    public virtual ICollection<StudentExamAnswerTmmp> StudentExamAnswerTmmps { get; set; } = new List<StudentExamAnswerTmmp>();
+    public virtual Status Status { get; set; } = null!;
 
     public virtual ICollection<StudentExamAnswer> StudentExamAnswers { get; set; } = new List<StudentExamAnswer>();
 
@@ -96,6 +78,4 @@ public partial class Account
     public virtual ICollection<Team> TeamSupervisorAccounts { get; set; } = new List<Team>();
 
     public virtual ICollection<Team> TeamTeamLeaderAccounts { get; set; } = new List<Team>();
-
-    public virtual ICollection<Vote> Votes { get; set; } = new List<Vote>();
 }

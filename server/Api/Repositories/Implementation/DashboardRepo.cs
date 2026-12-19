@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using QuizesApi.DTOs;
 using QuizesApi.Models;
@@ -122,7 +122,7 @@ public class DashboardRepo : IDashboardRepo
         examsQuery = ApplyFilters(examsQuery, filters);
         
         var exams = await examsQuery
-            
+            .Include(e => e.Subject)
             .ToListAsync();
         
         if (!exams.Any()) 
@@ -152,13 +152,13 @@ public class DashboardRepo : IDashboardRepo
         var studentAnswers = await _context.StudentExamAnswers
             .AsNoTracking()
             .Where(sea => sea.AccountId == studentId && sea.ExamDetailsId.HasValue && examIds.Contains(sea.ExamDetailsId.Value))
-            .Select(sea => new { sea.ExamDetailsId, sea.QuestionbankId, sea.Score })
+            .Select(sea => new { sea.ExamDetailsId, sea.QuestionBankId, sea.Score })
             .ToListAsync();
 
         var allExamsAnswers = await _context.StudentExamAnswers
             .AsNoTracking()
             .Where(sea => sea.ExamDetailsId.HasValue && examIds.Contains(sea.ExamDetailsId.Value))
-            .Select(sea => new { sea.ExamDetailsId, sea.AccountId, sea.QuestionbankId, sea.Score })
+            .Select(sea => new { sea.ExamDetailsId, sea.AccountId, sea.QuestionBankId, sea.Score })
             .ToListAsync();
 
         var examTotalMarks = marksMapRaw.GroupBy(m => m.ExamId).ToDictionary(g => g.Key, g => g.Sum(x => x.Mark));
@@ -181,8 +181,8 @@ public class DashboardRepo : IDashboardRepo
                 
                 var scores = g.GroupBy(a => a.AccountId).Select(sg => 
                 {
-                    var earned = sg.Where(ans => ans.Score && ans.QuestionbankId.HasValue && qMarks.ContainsKey(ans.QuestionbankId.Value))
-                                   .Sum(ans => qMarks[ans.QuestionbankId!.Value]);
+                    var earned = sg.Where(ans => ans.Score && ans.QuestionBankId.HasValue && qMarks.ContainsKey(ans.QuestionBankId.Value))
+                                   .Sum(ans => qMarks[ans.QuestionBankId!.Value]);
                     return earned / max * 100.0;
                 }).ToList();
                 
@@ -202,8 +202,8 @@ public class DashboardRepo : IDashboardRepo
             if (exam == null || !examTotalMarks.TryGetValue(examId, out double max) || max == 0) continue;
             
             var qMarks = examQuestionMarks[examId];
-            double earned = group.Where(ans => ans.Score && ans.QuestionbankId.HasValue && qMarks.ContainsKey(ans.QuestionbankId.Value))
-                                 .Sum(ans => qMarks[ans.QuestionbankId!.Value]);
+            double earned = group.Where(ans => ans.Score && ans.QuestionBankId.HasValue && qMarks.ContainsKey(ans.QuestionBankId.Value))
+                                 .Sum(ans => qMarks[ans.QuestionBankId!.Value]);
 
             double score = (earned / max) * 100.0;
             if (score >= PassThreshold) passedExams++; else failedExams++;
@@ -221,7 +221,7 @@ public class DashboardRepo : IDashboardRepo
             
             recentExamsData.Add(new StudentRecentExamDto {
                 ExamId = examId, Title = exam.Title ?? "Untitled Exam",
-                SubjectName = exam.ExamSubject,
+                SubjectName = exam.Subject?.StatusName ?? exam.ExamSubject,
                 StudentScore = Math.Round(score, 2),
                 AverageScore = examAverages.ContainsKey(examId) ? examAverages[examId] : 0,
                 Date = exam.EndDate ?? DateTime.Now
@@ -262,11 +262,11 @@ public class DashboardRepo : IDashboardRepo
             
         if (teacher == null) return null;
 
-        var examsQuery = _context.ExamDetails.AsNoTracking().Where(e => e.CreatedByAccId == teacherId);
+        var examsQuery = _context.ExamDetails.AsNoTracking().Where(e => e.CreatedBy_AccId == teacherId);
         examsQuery = ApplyFilters(examsQuery, filters);
         
         var exams = await examsQuery
-            
+            .Include(e => e.Subject)
             .ToListAsync();
         
         if (!exams.Any())
@@ -323,13 +323,13 @@ public class DashboardRepo : IDashboardRepo
              if (filters.ClassId.HasValue) joinQuery = joinQuery.Where(x => x.ext.ClassId == filters.ClassId.Value);
 
              allAnswers = await joinQuery.Select(x => new StudentExamAnswer {
-                 AccountId = x.ans.AccountId, ExamDetailsId = x.ans.ExamDetailsId, QuestionbankId = x.ans.QuestionbankId, Score = x.ans.Score
+                 AccountId = x.ans.AccountId, ExamDetailsId = x.ans.ExamDetailsId, QuestionBankId = x.ans.QuestionBankId, Score = x.ans.Score
              }).ToListAsync();
         }
         else 
         {
             allAnswers = await answersQuery.Select(sea => new StudentExamAnswer {
-                 AccountId = sea.AccountId, ExamDetailsId = sea.ExamDetailsId, QuestionbankId = sea.QuestionbankId, Score = sea.Score
+                 AccountId = sea.AccountId, ExamDetailsId = sea.ExamDetailsId, QuestionBankId = sea.QuestionBankId, Score = sea.Score
             }).ToListAsync();
         }
 
@@ -350,7 +350,7 @@ public class DashboardRepo : IDashboardRepo
                 examBreakdown.Add(new ExamStatsDto { 
                     ExamId = exam.ExamId, 
                     ExamTitle = exam.Title, 
-                    SubjectName = exam.ExamSubject,
+                    SubjectName = exam.Subject?.StatusName ?? exam.ExamSubject,
                     TotalStudents = 0 
                 });
                 continue;
@@ -363,7 +363,7 @@ public class DashboardRepo : IDashboardRepo
             foreach (var sg in studentGroups)
             {
                  uniqueStudents.Add(sg.Key);
-                 double earned = sg.Where(ans => ans.Score && ans.QuestionbankId.HasValue && qMarks.ContainsKey(ans.QuestionbankId.Value)).Sum(ans => qMarks[ans.QuestionbankId!.Value]);
+                 double earned = sg.Where(ans => ans.Score && ans.QuestionBankId.HasValue && qMarks.ContainsKey(ans.QuestionBankId.Value)).Sum(ans => qMarks[ans.QuestionBankId!.Value]);
                  double score = (earned * 100.0 / max);
                  ets += score;
                  if (score >= PassThreshold) ep++; else ef++;
@@ -374,7 +374,7 @@ public class DashboardRepo : IDashboardRepo
 
             examBreakdown.Add(new ExamStatsDto {
                 ExamId = exam.ExamId, ExamTitle = exam.Title,
-                SubjectName = exam.ExamSubject,
+                SubjectName = exam.Subject?.StatusName ?? exam.ExamSubject,
                 TotalStudents = studentGroups.Count(),
                 PassedStudents = ep, FailedStudents = ef, 
                 PassPercentage = Math.Round((double)ep / studentGroups.Count() * 100, 2),
@@ -432,7 +432,7 @@ public class DashboardRepo : IDashboardRepo
         examsQuery = ApplyFilters(examsQuery, filters);
         
         var exams = await examsQuery
-            
+            .Include(e => e.Subject)
             .ToListAsync();
         
         if (!exams.Any())
@@ -473,15 +473,15 @@ public class DashboardRepo : IDashboardRepo
 
              allAnswers = await answersQuery.Join(_context.StudentExtensions, ans => ans.AccountId, ext => ext.AccountId, (ans, ext) => new { ans, ext })
                 .Where(x => (classIds == null || classIds.Contains(x.ext.ClassId!.Value)) && (!filters.ClassId.HasValue || x.ext.ClassId == filters.ClassId.Value))
-                .Select(x => new StudentExamAnswer { AccountId = x.ans.AccountId, ExamDetailsId = x.ans.ExamDetailsId, QuestionbankId = x.ans.QuestionbankId, Score = x.ans.Score }).ToListAsync();
+                .Select(x => new StudentExamAnswer { AccountId = x.ans.AccountId, ExamDetailsId = x.ans.ExamDetailsId, QuestionBankId = x.ans.QuestionBankId, Score = x.ans.Score }).ToListAsync();
         }
         else 
         {
-            allAnswers = await answersQuery.Select(sea => new StudentExamAnswer { AccountId = sea.AccountId, ExamDetailsId = sea.ExamDetailsId, QuestionbankId = sea.QuestionbankId, Score = sea.Score }).ToListAsync();
+            allAnswers = await answersQuery.Select(sea => new StudentExamAnswer { AccountId = sea.AccountId, ExamDetailsId = sea.ExamDetailsId, QuestionBankId = sea.QuestionBankId, Score = sea.Score }).ToListAsync();
         }
 
-        var totalStudentsCount = await _context.Accounts.AsNoTracking().Where(a => _context.AccountRoles.Any(ar => ar.AccountId == a.Id && ar.RoleId.HasValue && _context.Roles.Any(r => r.Id == ar.RoleId.Value && r.RoleName == "Student"))).CountAsync();
-        var totalTeachersCount = await _context.Accounts.AsNoTracking().Where(a => _context.AccountRoles.Any(ar => ar.AccountId == a.Id && ar.RoleId.HasValue && _context.Roles.Any(r => r.Id == ar.RoleId.Value && r.RoleName == "Teacher"))).CountAsync();
+        var totalStudentsCount = await _context.Accounts.AsNoTracking().Where(a => a.Role.RoleName == "Student").CountAsync();
+        var totalTeachersCount = await _context.Accounts.AsNoTracking().Where(a => a.Role.RoleName == "Teacher").CountAsync();
         var topPerformingStudents = await GetTopPerformingStudentsAsync(10);
         var recentActivity = await GetRecentActivityAsync(20);
 
@@ -501,7 +501,7 @@ public class DashboardRepo : IDashboardRepo
 
             foreach (var sg in group.GroupBy(a => a.AccountId))
             {
-                double earned = sg.Where(ans => ans.Score && ans.QuestionbankId.HasValue && qMarks.ContainsKey(ans.QuestionbankId.Value)).Sum(ans => qMarks[ans.QuestionbankId!.Value]);
+                double earned = sg.Where(ans => ans.Score && ans.QuestionBankId.HasValue && qMarks.ContainsKey(ans.QuestionBankId.Value)).Sum(ans => qMarks[ans.QuestionBankId!.Value]);
                 double score = earned * 100.0 / max;
                 ets += score;
                 if (score >= PassThreshold) ep++; else ef++;
@@ -512,7 +512,7 @@ public class DashboardRepo : IDashboardRepo
             examBreakdown.Add(new ExamStatsDto { 
                 ExamId = group.Key, 
                 ExamTitle = exam?.Title, 
-                SubjectName = exam?.ExamSubject,
+                SubjectName = exam?.Subject?.StatusName ?? exam?.ExamSubject,
                 TotalStudents = group.GroupBy(a => a.AccountId).Count(), 
                 PassedStudents = ep, 
                 FailedStudents = ef, 
@@ -565,7 +565,7 @@ public class DashboardRepo : IDashboardRepo
         string cacheKey = GetCacheKey("Leaderboard", examId, filters);
         if (_cache.TryGetValue(cacheKey, out LeaderboardDto? cachedData)) return cachedData;
 
-        var exam = await _context.ExamDetails.AsNoTracking().FirstOrDefaultAsync(e => e.ExamId == examId);
+        var exam = await _context.ExamDetails.AsNoTracking().Include(e => e.Subject).FirstOrDefaultAsync(e => e.ExamId == examId);
         if (exam == null) return null;
         
         var marksMapRaw = await _context.ExamQuestionBanks.AsNoTracking()
@@ -580,7 +580,7 @@ public class DashboardRepo : IDashboardRepo
         double totalMax = marksMapRaw.Sum(x => x.Mark);
 
         var studentAnswers = await _context.StudentExamAnswers.AsNoTracking().Where(sea => sea.ExamDetailsId == examId)
-            .Select(sea => new { sea.AccountId, sea.QuestionbankId, sea.Score }).ToListAsync();
+            .Select(sea => new { sea.AccountId, sea.QuestionBankId, sea.Score }).ToListAsync();
 
         var studentIds = studentAnswers.Select(sa => sa.AccountId).Distinct().ToList();
         var students = await _context.Accounts.AsNoTracking().Where(a => studentIds.Contains(a.Id))
@@ -596,7 +596,7 @@ public class DashboardRepo : IDashboardRepo
             if (filters?.ClassId.HasValue == true && student.ClassId != filters.ClassId.Value) continue;
             if (validClasses != null && (!student.ClassId.HasValue || !validClasses.Contains(student.ClassId.Value))) continue;
 
-            double earned = group.Where(ans => ans.Score && ans.QuestionbankId.HasValue && qMarks.ContainsKey(ans.QuestionbankId.Value)).Sum(ans => qMarks[ans.QuestionbankId!.Value]);
+            double earned = group.Where(ans => ans.Score && ans.QuestionBankId.HasValue && qMarks.ContainsKey(ans.QuestionBankId.Value)).Sum(ans => qMarks[ans.QuestionBankId!.Value]);
             entries.Add(new LeaderboardEntryDto { StudentId = group.Key, StudentName = student.FullNameEn ?? "Unknown", Score = totalMax > 0 ? Math.Round((earned / totalMax) * 100, 2) : 0, EarnedMarks = (int)earned, TotalMarks = (int)totalMax });
         }
 
@@ -613,18 +613,18 @@ public class DashboardRepo : IDashboardRepo
                 .ToDictionary(g => g.Key, g => g.Average(x => x.Score));
             var classResults = classes.Select(c => new LeaderboardEntryDto { StudentId = c.Id, StudentName = FormatClassName(c.ClassName ?? $"Class {c.Id}"), Score = classScores.ContainsKey(c.Id) ? Math.Round(classScores[c.Id], 2) : 0.0 }).OrderByDescending(e => e.Score).ToList();
             for (int i = 0; i < classResults.Count; i++) classResults[i].Rank = i + 1;
-            var resultClass = new LeaderboardDto { ExamId = examId, ExamTitle = exam.Title, SubjectName = exam.ExamSubject, TopStudents = classResults.Take(10).ToList(), TotalParticipants = classResults.Count };
+            var resultClass = new LeaderboardDto { ExamId = examId, ExamTitle = exam.Title, SubjectName = exam.Subject?.StatusName ?? exam.ExamSubject, TopStudents = classResults.Take(10).ToList(), TotalParticipants = classResults.Count };
             _cache.Set(cacheKey, resultClass, CacheDuration); return resultClass;
         }
 
-        var result = new LeaderboardDto { ExamId = examId, ExamTitle = exam.Title, SubjectName = exam.ExamSubject, TopStudents = entries.Take(10).ToList(), TotalParticipants = entries.Count };
+        var result = new LeaderboardDto { ExamId = examId, ExamTitle = exam.Title, SubjectName = exam.Subject?.StatusName ?? exam.ExamSubject, TopStudents = entries.Take(10).ToList(), TotalParticipants = entries.Count };
         _cache.Set(cacheKey, result, CacheDuration);
         return result;
     }
 
     public async Task<ExamStatsDto?> GetExamStatsAsync(long examId)
     {
-        var exam = await _context.ExamDetails.AsNoTracking().FirstOrDefaultAsync(e => e.ExamId == examId);
+        var exam = await _context.ExamDetails.AsNoTracking().Include(e => e.Subject).FirstOrDefaultAsync(e => e.ExamId == examId);
         if (exam == null) return null;
         
         var marksMapRaw = await _context.ExamQuestionBanks.AsNoTracking()
@@ -638,14 +638,14 @@ public class DashboardRepo : IDashboardRepo
         double totalMax = marksMapRaw.Sum(x => x.Mark);
 
         var allAnswers = await _context.StudentExamAnswers.AsNoTracking().Where(sea => sea.ExamDetailsId == examId)
-            .Select(sea => new { sea.AccountId, sea.QuestionbankId, sea.Score }).ToListAsync();
+            .Select(sea => new { sea.AccountId, sea.QuestionBankId, sea.Score }).ToListAsync();
 
         var studentGroups = allAnswers.GroupBy(a => a.AccountId);
         int passed = 0; double totalScore = 0;
 
         foreach (var sg in studentGroups)
         {
-            double earned = sg.Where(a => a.Score && a.QuestionbankId.HasValue && qMarks.ContainsKey(a.QuestionbankId.Value)).Sum(a => qMarks[a.QuestionbankId!.Value]);
+            double earned = sg.Where(a => a.Score && a.QuestionBankId.HasValue && qMarks.ContainsKey(a.QuestionBankId.Value)).Sum(a => qMarks[a.QuestionBankId!.Value]);
             double score = totalMax > 0 ? (earned * 100.0 / totalMax) : 0.0;
             totalScore += score;
             if (score >= PassThreshold) passed++;
@@ -653,7 +653,7 @@ public class DashboardRepo : IDashboardRepo
 
         return new ExamStatsDto {
             ExamId = examId, ExamTitle = exam.Title, 
-            SubjectName = exam.ExamSubject,
+            SubjectName = exam.Subject?.StatusName ?? exam.ExamSubject,
             TotalStudents = studentGroups.Count(),
             PassedStudents = passed, FailedStudents = studentGroups.Count() - passed,
             PassPercentage = studentGroups.Any() ? Math.Round((double)passed / studentGroups.Count() * 100, 2) : 0,
@@ -664,9 +664,9 @@ public class DashboardRepo : IDashboardRepo
 
     private async Task<List<LeaderboardEntryDto>> GetTopPerformingStudentsAsync(int count)
     {
-        var studentIds = await _context.Accounts.AsNoTracking().Where(a => _context.AccountRoles.Any(ar => ar.AccountId == a.Id && ar.RoleId.HasValue && _context.Roles.Any(r => r.Id == ar.RoleId.Value && r.RoleName == "Student"))).Select(a => a.Id).ToListAsync();
+        var studentIds = await _context.Accounts.AsNoTracking().Where(a => a.Role.RoleName == "Student").Select(a => a.Id).ToListAsync();
         var allAnswers = await _context.StudentExamAnswers.AsNoTracking().Where(sea => studentIds.Contains(sea.AccountId))
-            .Select(sea => new { sea.AccountId, sea.ExamDetailsId, sea.QuestionbankId, sea.Score }).ToListAsync();
+            .Select(sea => new { sea.AccountId, sea.ExamDetailsId, sea.QuestionBankId, sea.Score }).ToListAsync();
 
         var examIds = allAnswers.Where(a => a.ExamDetailsId.HasValue).Select(a => a.ExamDetailsId!.Value).Distinct().ToList();
         var marksMapRaw = await _context.ExamQuestionBanks.AsNoTracking()
@@ -692,7 +692,7 @@ public class DashboardRepo : IDashboardRepo
             foreach (var eg in examGroups) {
                 if (!examTotalMarks.TryGetValue(eg.Key, out double max) || max <= 0) continue;
                 var qm = examQuestionMarks[eg.Key];
-                double earned = eg.Where(ans => ans.Score && ans.QuestionbankId.HasValue && qm.ContainsKey(ans.QuestionbankId.Value)).Sum(ans => qm[ans.QuestionbankId!.Value]);
+                double earned = eg.Where(ans => ans.Score && ans.QuestionBankId.HasValue && qm.ContainsKey(ans.QuestionBankId.Value)).Sum(ans => qm[ans.QuestionBankId!.Value]);
                 totalP += (earned / max) * 100.0; ec++;
             }
             return ec > 0 ? new LeaderboardEntryDto { StudentId = studentId, StudentName = student.FullNameEn ?? "Unknown", Score = Math.Round(totalP / ec, 2) } : null;
@@ -932,7 +932,7 @@ public class DashboardRepo : IDashboardRepo
         // Get all answers for these students
         var allAnswers = await _context.StudentExamAnswers.AsNoTracking()
             .Where(sea => studentIds.Contains(sea.AccountId) && sea.ExamDetailsId.HasValue)
-            .Select(sea => new { sea.AccountId, sea.ExamDetailsId, sea.QuestionbankId, sea.Score })
+            .Select(sea => new { sea.AccountId, sea.ExamDetailsId, sea.QuestionBankId, sea.Score })
             .ToListAsync();
 
         var examIds = allAnswers.Select(a => a.ExamDetailsId!.Value).Distinct().ToList();
@@ -961,8 +961,8 @@ public class DashboardRepo : IDashboardRepo
                 {
                     var exam = examMap[g.Key];
                     double total = (double)exam.ExamQuestionBanks.Sum(eq => eq.Question?.Mark ?? 0);
-                    double earned = (double)g.Where(a => a.Score && a.QuestionbankId.HasValue)
-                        .Sum(a => exam.ExamQuestionBanks.FirstOrDefault(eq => eq.QuestionId == a.QuestionbankId)?.Question?.Mark ?? 0);
+                    double earned = (double)g.Where(a => a.Score && a.QuestionBankId.HasValue)
+                        .Sum(a => exam.ExamQuestionBanks.FirstOrDefault(eq => eq.QuestionId == a.QuestionBankId)?.Question?.Mark ?? 0);
                     return total > 0 ? Math.Round(earned * 100.0 / total, 2) : 0.0;
                 });
 
@@ -1003,7 +1003,7 @@ public class DashboardRepo : IDashboardRepo
         var examsQuery = _context.ExamDetails.AsNoTracking();
         examsQuery = ApplyFilters(examsQuery, filters);
         var exams = await examsQuery
-            
+            .Include(e => e.Subject)
             .ToListAsync();
         
         bool isGroupByClass = string.Equals(filters?.GroupBy, "Class", StringComparison.OrdinalIgnoreCase);
@@ -1023,7 +1023,7 @@ public class DashboardRepo : IDashboardRepo
         var examQuestionMarksMap = marksMapRaw.GroupBy(m => m.ExamId).ToDictionary(g => g.Key, g => g.ToDictionary(x => x.QuestionId, x => x.Mark));
 
         var allAnswers = await _context.StudentExamAnswers.AsNoTracking().Where(sea => sea.ExamDetailsId.HasValue && examIds.Contains(sea.ExamDetailsId.Value))
-            .Select(sea => new { sea.AccountId, sea.ExamDetailsId, sea.QuestionbankId, sea.Score }).ToListAsync();
+            .Select(sea => new { sea.AccountId, sea.ExamDetailsId, sea.QuestionBankId, sea.Score }).ToListAsync();
 
         var studentIds = allAnswers.Select(x => x.AccountId).Distinct().ToList();
         var students = await _context.Accounts.AsNoTracking().Include(a => a.StudentExtension).Where(a => studentIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id);
@@ -1035,7 +1035,7 @@ public class DashboardRepo : IDashboardRepo
             foreach (var eg in examGroups) {
                 if (!examTotalMarksMap.TryGetValue(eg.Key, out double max) || max <= 0) continue;
                 var qm = examQuestionMarksMap[eg.Key];
-                double earned = eg.Where(ans => ans.Score && ans.QuestionbankId.HasValue && qm.ContainsKey(ans.QuestionbankId.Value)).Sum(ans => qm[ans.QuestionbankId!.Value]);
+                double earned = eg.Where(ans => ans.Score && ans.QuestionBankId.HasValue && qm.ContainsKey(ans.QuestionBankId.Value)).Sum(ans => qm[ans.QuestionBankId!.Value]);
                 totalP += (earned / max) * 100.0; ec++;
             }
             return ec > 0 ? new LeaderboardEntryDto { StudentId = group.Key, StudentName = s.FullNameEn ?? "Unknown", Score = Math.Round(totalP / ec, 2) } : null;
@@ -1053,9 +1053,9 @@ public class DashboardRepo : IDashboardRepo
                 .ToDictionary(g => g.Key, g => g.Average(x => x.Score));
             var classResults = classes.Select(c => new LeaderboardEntryDto { StudentId = c.Id, StudentName = FormatClassName(c.ClassName ?? $"Class {c.Id}"), Score = classScores.ContainsKey(c.Id) ? Math.Round(classScores[c.Id], 2) : 0.0 }).OrderByDescending(e => e.Score).ToList();
             for (int i = 0; i < classResults.Count; i++) classResults[i].Rank = i + 1;
-            result = new LeaderboardDto { ExamTitle = "Overall Class Performance", SubjectName = filters?.SubjectId.HasValue == true ? exams.FirstOrDefault(e => e.SubjectId == filters.SubjectId.Value)?.ExamSubject : null, TopStudents = classResults.Take(10).ToList(), TotalParticipants = classResults.Count };
+            result = new LeaderboardDto { ExamTitle = "Overall Class Performance", SubjectName = filters?.SubjectId.HasValue == true ? exams.FirstOrDefault(e => e.SubjectId == filters.SubjectId.Value)?.Subject?.StatusName : null, TopStudents = classResults.Take(10).ToList(), TotalParticipants = classResults.Count };
         } else {
-            result = new LeaderboardDto { ExamTitle = "Overall Performance", SubjectName = filters?.SubjectId.HasValue == true ? exams.FirstOrDefault(e => e.SubjectId == filters.SubjectId.Value)?.ExamSubject : null, TopStudents = leaderboardEntries.Take(10).ToList(), TotalParticipants = leaderboardEntries.Count };
+            result = new LeaderboardDto { ExamTitle = "Overall Performance", SubjectName = filters?.SubjectId.HasValue == true ? exams.FirstOrDefault(e => e.SubjectId == filters.SubjectId.Value)?.Subject?.StatusName : null, TopStudents = leaderboardEntries.Take(10).ToList(), TotalParticipants = leaderboardEntries.Count };
         }
 
         _cache.Set(cacheKey, result, CacheDuration);
@@ -1069,7 +1069,7 @@ public class DashboardRepo : IDashboardRepo
 
         return await _context.Accounts.AsNoTracking()
             .Where(a => teacherRoleIds.Contains(a.RoleId) || _context.AccountRoles.Any(ar => ar.AccountId == a.Id && ar.RoleId.HasValue && teacherRoleIds.Contains(ar.RoleId.Value)))
-            .Select(a => new TeacherAccountDto { Id = a.Id, FullNameEn = a.FullNameEn, Email = a.Email, IsActive = a.IsActive, TotalExams = _context.ExamDetails.Count(e => e.CreatedByAccId == a.Id) })
+            .Select(a => new TeacherAccountDto { Id = a.Id, FullNameEn = a.FullNameEn, Email = a.Email, IsActive = a.IsActive, TotalExams = _context.ExamDetails.Count(e => e.CreatedBy_AccId == a.Id) })
             .Distinct().ToListAsync();
     }
 }

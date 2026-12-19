@@ -31,7 +31,7 @@ namespace QuizesApi
             // Database context
             // Database context
             builder.Services.AddDbContext<ElsewedySchoolSysDbDevContext>(options =>
-                options.UseSqlServer(builder.Configuration.GetConnectionString("FatmaMySql")));
+                options.UseSqlServer(builder.Configuration.GetConnectionString("MySqlConnection")));
                 
             // Add Memory Cache for performance
             builder.Services.AddMemoryCache();

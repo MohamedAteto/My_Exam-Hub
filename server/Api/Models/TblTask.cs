@@ -31,17 +31,11 @@ public partial class TblTask
 
     public int? TeamId { get; set; }
 
-    public int WeekId { get; set; }
-
-    public long? ParentTaskId { get; set; }
+    public int WeekNumber { get; set; }
 
     public virtual Account? AdminAccount { get; set; }
 
     public virtual Grade? Grade { get; set; }
-
-    public virtual ICollection<TblTask> InverseParentTask { get; set; } = new List<TblTask>();
-
-    public virtual TblTask? ParentTask { get; set; }
 
     public virtual Status Status { get; set; } = null!;
 

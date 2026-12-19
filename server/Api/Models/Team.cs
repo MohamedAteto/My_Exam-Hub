@@ -19,10 +19,6 @@ public partial class Team
 
     public long StatusId { get; set; }
 
-    public int? TeamCode { get; set; }
-
-    public string? BusinessEntity { get; set; }
-
     public virtual Project? Project { get; set; }
 
     public virtual Status Status { get; set; } = null!;

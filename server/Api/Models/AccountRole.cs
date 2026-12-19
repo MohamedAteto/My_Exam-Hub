@@ -12,6 +12,4 @@ public partial class AccountRole
     public long? AccountId { get; set; }
 
     public string? BusinessEntityName { get; set; }
-
-    public virtual Account? Account { get; set; }
 }

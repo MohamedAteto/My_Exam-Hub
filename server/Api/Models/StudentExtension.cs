@@ -13,12 +13,6 @@ public partial class StudentExtension
 
     public long StatusId { get; set; }
 
-    public string? Macaddress { get; set; }
-
-    public long? EducationalLevelStatusId { get; set; }
-
-    public string? HostName { get; set; }
-
     public virtual Account Account { get; set; } = null!;
 
     public virtual Status Status { get; set; } = null!;

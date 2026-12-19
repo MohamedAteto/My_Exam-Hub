@@ -25,13 +25,3 @@ public class AnswerDto
     public long QuestionId { get; set; }
     public object Answer { get; set; } = null!;
 }
-
-// fatma: Added DTO for teachers to manually assign marks and feedback to coding question submissions
-public class GradeCodingAnswerDto
-{
-    public long AccountId { get; set; }
-    public long ExamId { get; set; }
-    public long QuestionId { get; set; }
-    public decimal AssignedMark { get; set; }
-    public string? Feedback { get; set; }
-}

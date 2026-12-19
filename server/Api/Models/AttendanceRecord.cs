@@ -19,10 +19,6 @@ public partial class AttendanceRecord
 
     public long? ClassId { get; set; }
 
-    public long? AttendanceTypeId { get; set; }
-
-    public virtual Status? AttendanceType { get; set; }
-
     public virtual ICollection<BehaviorNote> BehaviorNotes { get; set; } = new List<BehaviorNote>();
 
     public virtual Account Student { get; set; } = null!;

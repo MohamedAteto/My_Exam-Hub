@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using QuizesApi.Models;
 using QuizesApi.Repositories.Interfaces;
 using System.Linq;
@@ -17,7 +17,7 @@ public class ExamRepo : IExamRepo
     public async Task<IEnumerable<ExamDetail>> GetAllAsync()
     {
         var exams = await _context.ExamDetails
-            
+            .Include(e => e.Subject)
             .ToListAsync();
 
         // Early exit — nothing to populate if no exams were returned
@@ -64,7 +64,7 @@ public class ExamRepo : IExamRepo
     public async Task<ExamDetail?> GetByIdAsync(long id)
     {
         var exam = await _context.ExamDetails
-            
+            .Include(e => e.Subject)
             .FirstOrDefaultAsync(e => e.ExamId == id);
 
         if (exam == null) return null;

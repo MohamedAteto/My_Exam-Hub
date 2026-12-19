@@ -9,13 +9,15 @@ public partial class CourseRound
 
     public long CourseId { get; set; }
 
-    public decimal? RoundNumber { get; set; }
+    public int RoundNumber { get; set; }
 
-    public DateTime? StartDate { get; set; }
+    public DateOnly StartDate { get; set; }
 
-    public DateTime? EndDate { get; set; }
+    public DateOnly EndDate { get; set; }
 
     public long? MaxStudents { get; set; }
+
+    public long MainInstructorId { get; set; }
 
     public long StatusId { get; set; }
 
@@ -40,20 +42,4 @@ public partial class CourseRound
     public string? Question9 { get; set; }
 
     public string? Question10 { get; set; }
-
-    public long? MinStudents { get; set; }
-
-    public decimal? Price { get; set; }
-
-    public int? AutomatedWorkFlowJump { get; set; }
-
-    public long? CourseRoundGroupId { get; set; }
-
-    public long? TrialStatusId { get; set; }
-
-    public virtual ICollection<Application> Applications { get; set; } = new List<Application>();
-
-    public virtual Course Course { get; set; } = null!;
-
-    public virtual ICollection<CourseRoundInstructor> CourseRoundInstructors { get; set; } = new List<CourseRoundInstructor>();
 }

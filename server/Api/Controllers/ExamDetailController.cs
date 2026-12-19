@@ -199,7 +199,7 @@ namespace QuizesApi.Controllers
                     GradeId = dto.GradeId,
                     StartDate = dto.StartDate,
                     EndDate = dto.EndDate,
-                    CreatedByAccId = accountId,
+                    CreatedBy_AccId = accountId,
                     SubjectId = dto.SubjectId
                 };
 
@@ -320,7 +320,7 @@ namespace QuizesApi.Controllers
             {
                 ExamId = e.ExamId,
                 Title = e.Title,
-                SubjectName = e.ExamSubject,
+                SubjectName = e.Subject?.StatusName ?? e.ExamSubject,
                 ExamDescription = e.ExamDescription,
                 GradeId = e.GradeId,
                 SubjectId = e.SubjectId,
@@ -367,7 +367,7 @@ namespace QuizesApi.Controllers
             {
                 ExamId = e.ExamId,
                 Title = e.Title,
-                SubjectName = e.ExamSubject,
+                SubjectName = e.Subject?.StatusName ?? e.ExamSubject,
                 ExamDescription = e.ExamDescription,
                 GradeId = e.GradeId,
                 SubjectId = e.SubjectId,

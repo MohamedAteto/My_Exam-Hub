@@ -23,8 +23,6 @@ public partial class Project
 
     public long SupervisorAccountId { get; set; }
 
-    public virtual ProjectJudgingProfile? ProjectJudgingProfile { get; set; }
-
     public virtual Status Status { get; set; } = null!;
 
     public virtual Account SupervisorAccount { get; set; } = null!;
