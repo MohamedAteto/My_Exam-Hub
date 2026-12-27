@@ -16,6 +16,7 @@ namespace QuizesApi.DTOs
         public string? ExamDescription { get; set; }
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
+        public int? DurationMinutes { get; set; } // fatma: Teacher-configured exam duration in minutes (does not leak answers)
         public decimal TotalMarks { get; set; }
         public List<QuestionForStudentDto> Questions { get; set; } = new();
     }

@@ -199,6 +199,10 @@ export default function QuizInterface({
         <div className="quiz-info-bar">
           <span id="quiz-subject">{currentQuiz.subject}</span>
           <span id="quiz-questions-count">{totalQuestions} Questions</span>
+          {/* fatma: Display teacher-configured exam duration in active quiz header */}
+          {currentQuiz.durationMinutes ? (
+            <span>⏱ {currentQuiz.durationMinutes} min</span>
+          ) : null}
         </div>
       </div>
 

@@ -2,6 +2,7 @@ using System.Text.Json; // fatma: Added for coding answer JSON serialization/des
 using Microsoft.EntityFrameworkCore;
 using QuizesApi.DTOs;
 using QuizesApi.DTOs.Student;
+using QuizesApi.Helpers; // fatma: Added for ExamDurationHelper
 using QuizesApi.Models;
 
 namespace QuizesApi.Services;
@@ -137,12 +138,16 @@ public class StudentExamService : IStudentExamService
         var result = examAnswers.Select(ea =>
         {
             var exam = allExams.First(e => e.ExamId == ea!.ExamId);
+            // fatma: Strip duration metadata tag from ExamDescription
+            var (cleanDesc, durationMinutes) = ExamDurationHelper.ExtractDurationAndCleanDescription(ea!.ExamDescription);
             return new
             {
                 ea!.ExamId,
                 ea.Title,
                 SubjectName = exam.Subject?.StatusName ?? exam.ExamSubject,
-                ea.ExamDescription,
+                // fatma (old): ea.ExamDescription,
+                ExamDescription = cleanDesc,
+                DurationMinutes = durationMinutes, // fatma: Return exam duration
                 StartDate = DateTime.SpecifyKind(ea.StartDate, DateTimeKind.Utc),
                 EndDate = DateTime.SpecifyKind(ea.EndDate, DateTimeKind.Utc),
                 ea.TotalMarks,
@@ -239,12 +244,16 @@ public class StudentExamService : IStudentExamService
             return a.Score ? (q.Mark ?? 0m) : 0m;
         });
 
+        // fatma: Extract clean description and DurationMinutes
+        var (cleanReviewDesc, reviewDurationMinutes) = ExamDurationHelper.ExtractDurationAndCleanDescription(exam.ExamDescription);
         return new
         {
             ExamId          = exam.ExamId,
             Title           = exam.Title,
             SubjectName     = exam.Subject?.StatusName ?? exam.ExamSubject,
-            ExamDescription = exam.ExamDescription,
+            // fatma (old): ExamDescription = exam.ExamDescription,
+            ExamDescription = cleanReviewDesc,
+            DurationMinutes = reviewDurationMinutes, // fatma: Return exam duration
             StartDate       = DateTime.SpecifyKind(exam.StartDate.GetValueOrDefault(), DateTimeKind.Utc),
             EndDate         = DateTime.SpecifyKind(exam.EndDate.GetValueOrDefault(), DateTimeKind.Utc),
             TotalMarks      = totalMarks,
@@ -341,14 +350,18 @@ public class StudentExamService : IStudentExamService
         await PopulateExamQuestionsAsync(new List<ExamDetail> { exam });
 
         // Build the safe DTO — QuestionForStudentDto has no CorrectAnswer field
+        // fatma: Extract clean description and DurationMinutes for active exam session
+        var (cleanStudentDesc, studentDurationMinutes) = ExamDurationHelper.ExtractDurationAndCleanDescription(exam.ExamDescription);
         var dto = new ExamForStudentDto
         {
             ExamId          = exam.ExamId,
             Title           = exam.Title ?? string.Empty,
             SubjectName     = exam.Subject?.StatusName ?? exam.ExamSubject,
-            ExamDescription = exam.ExamDescription,
+            // fatma (old): ExamDescription = exam.ExamDescription,
+            ExamDescription = cleanStudentDesc,
             StartDate       = DateTime.SpecifyKind(exam.StartDate.GetValueOrDefault(), DateTimeKind.Utc),
             EndDate         = DateTime.SpecifyKind(exam.EndDate.GetValueOrDefault(), DateTimeKind.Utc),
+            DurationMinutes = studentDurationMinutes, // fatma: Return teacher-configured exam duration
             TotalMarks      = exam.ExamQuestionBanks.Sum(eq => eq.Question?.Mark ?? 0),
             Questions = exam.ExamQuestionBanks
                 .Where(eq => eq.Question != null)

@@ -1,4 +1,4 @@
-﻿namespace QuizesApi.DTOs;
+namespace QuizesApi.DTOs;
 
 public class ExamCreateDto
 {
@@ -13,6 +13,7 @@ public class ExamCreateDto
     public List<object> ClassIds { get; set; } = new(); // Multiple classes support - accepts both IDs and names
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
+    public int? DurationMinutes { get; set; } // fatma: Teacher-configured exam duration in minutes
     public long CreatedBy_AccID { get; set; }
     public long? CreatedBy { get; set; } // For backward compatibility
 

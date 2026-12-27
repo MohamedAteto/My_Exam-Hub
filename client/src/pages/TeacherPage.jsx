@@ -267,6 +267,7 @@ export default function TeacherPage() {
             startDate: quiz.startDate || quiz.StartDate,
             datetime: quiz.endDate || quiz.EndDate || quiz.datetime,
             endDate: quiz.endDate || quiz.EndDate,
+            durationMinutes: quiz.durationMinutes ?? quiz.DurationMinutes ?? null, // fatma: Load exam duration
             created: quiz.createdDate || quiz.CreatedDate || quiz.created,
             questions: questions,
             questions_data: questions
@@ -433,11 +434,15 @@ export default function TeacherPage() {
   function createNewQuiz() {
     setCurrentQuizId(null)
     setCurrentQuizQuestions([])
-    setQuizForm({ title: '', description: '', grade: '', gradeId: '', subjectId: '', subject: '', className: '', classIds: [], datetime: '', startDate: '' })
+    // fatma (old): setQuizForm({ title: '', description: '', grade: '', gradeId: '', subjectId: '', subject: '', className: '', classIds: [], datetime: '', startDate: '' })
+    // fatma: Added durationMinutes to quizForm
+    setQuizForm({ title: '', description: '', grade: '', gradeId: '', subjectId: '', subject: '', className: '', classIds: [], datetime: '', startDate: '', durationMinutes: '' })
     setCurrentSection('quiz-editor')
   }
 
-  const [quizForm, setQuizForm] = useState({ title: '', description: '', grade: '', gradeId: '', subjectId: '', subject: '', className: '', classIds: [], datetime: '', startDate: '' })
+  // fatma (old): const [quizForm, setQuizForm] = useState({ title: '', description: '', grade: '', gradeId: '', subjectId: '', subject: '', className: '', classIds: [], datetime: '', startDate: '' })
+  // fatma: Added durationMinutes to quizForm state
+  const [quizForm, setQuizForm] = useState({ title: '', description: '', grade: '', gradeId: '', subjectId: '', subject: '', className: '', classIds: [], datetime: '', startDate: '', durationMinutes: '' })
 
   function editQuiz(quizId) {
     const quiz = quizzes.find((q) => q.examId === quizId)
@@ -453,6 +458,7 @@ export default function TeacherPage() {
       classIds: (quiz.classIds && quiz.classIds.length > 0) ? quiz.classIds : (quiz.classId ? [quiz.classId] : []),
       datetime: quiz.endDate || '',
       startDate: quiz.startDate || '',
+      durationMinutes: quiz.durationMinutes ?? '', // fatma: Load durationMinutes for editing
     })
     setCurrentQuizQuestions([...(quiz.questions || [])])
     setCurrentSection('quiz-editor')
@@ -899,7 +905,9 @@ export default function TeacherPage() {
   }
 
   async function saveQuiz() {
-    const { title, description, gradeId, subjectId, className, classIds, datetime, startDate } = quizForm
+    // fatma (old): const { title, description, gradeId, subjectId, className, classIds, datetime, startDate } = quizForm
+    // fatma: Include durationMinutes in saveQuiz
+    const { title, description, gradeId, subjectId, className, classIds, datetime, startDate, durationMinutes } = quizForm
     if (!title.trim()) return window.alert('Please enter a quiz title')
     if (!gradeId) return window.alert('Please select a grade')
     if (!subjectId) return window.alert('Please select a subject')
@@ -907,6 +915,13 @@ export default function TeacherPage() {
     if (!datetime) return window.alert('Please select date and time for the quiz')
     if (!startDate) return window.alert('Please select a start date for the quiz')
     if (new Date(datetime) <= new Date(startDate)) return window.alert('End date must be after start date')
+    // fatma: Validate optional durationMinutes
+    if (durationMinutes !== '' && durationMinutes !== null && durationMinutes !== undefined) {
+      const durNum = Number(durationMinutes)
+      if (!Number.isFinite(durNum) || durNum <= 0) {
+        return window.alert('Exam duration must be a positive number of minutes')
+      }
+    }
     if (currentQuizQuestions.length === 0) return window.alert('Please add at least one question to the quiz')
 
     const quizData = {
@@ -920,6 +935,7 @@ export default function TeacherPage() {
       classIds: (classIds || []).map(Number),
       startDate,
       endDate: datetime,
+      durationMinutes: durationMinutes ? Math.round(Number(durationMinutes)) : null, // fatma: Send durationMinutes to API
       questionIds: currentQuizQuestions.map(q => q.id).filter(Boolean),
       createdBy: (() => { try { const t = storage.getItem('token'); if (!t) return 0; const payload = JSON.parse(atob(t.split('.')[1] || '')); return Number(payload.sub) || 0; } catch { return 0; } })()
     }
@@ -942,6 +958,7 @@ export default function TeacherPage() {
             startDate: updated.startDate,
             datetime: updated.endDate,
             endDate: updated.endDate,
+            durationMinutes: updated.durationMinutes ?? null, // fatma: Preserve updated durationMinutes
             created: q.created || new Date().toISOString(),
             questions: (updated.questions || []).map(qq => ({
               id: qq.questionId,
@@ -998,6 +1015,7 @@ export default function TeacherPage() {
           startDate: saved.startDate,
           datetime: saved.endDate,
           endDate: saved.endDate,
+          durationMinutes: saved.durationMinutes ?? null, // fatma: Preserve created durationMinutes
           created: new Date().toISOString(),
           questions: newQuizQuestions,
           questions_data: newQuizQuestions
@@ -1638,9 +1656,15 @@ export default function TeacherPage() {
                   <div key={quiz.id} className={`quiz-item dash-card dash-card--hover animate-card stagger-${(index % 5) + 1}`} style={{ background: 'var(--bg-main)', borderRadius: '16px', padding: '1.5rem', boxShadow: 'var(--dash-shadow)', border: '1px solid var(--border-color)', borderLeft: '4px solid var(--primary)', transition: 'transform 0.2s ease, box-shadow 0.2s ease' }}>
                     <div className="quiz-info">
                       <h3 className="quiz-title" style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>{quiz.title}</h3>
-                      <p className="quiz-meta" style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <p className="quiz-meta" style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z" /><path d="M12.5 7H11v6l5.25 3.15.75-1.23-4.5-2.67z" /></svg>
                         {new Date(quiz.startDate).toLocaleDateString()}
+                        {/* fatma: Show configured exam duration badge on teacher exam card */}
+                        {quiz.durationMinutes ? (
+                          <span style={{ padding: '0.15rem 0.55rem', borderRadius: '999px', background: '#fef3c7', color: '#92400e', fontWeight: 700, fontSize: '0.75rem' }}>
+                            ⏱ {quiz.durationMinutes} min
+                          </span>
+                        ) : null}
                       </p>
                       <p className="quiz-description" style={{ color: 'var(--text-secondary)', margin: '1rem 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{quiz.description}</p>
                     </div>
@@ -2328,6 +2352,13 @@ export default function TeacherPage() {
                       <div className="quiz-info-label" style={{ fontSize: '.75rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.25rem' }}>Scheduled</div>
                       <div className="quiz-info-value" style={{ fontSize: '1rem', fontWeight: 600, color: '#1f2937' }}>{new Date(resolvedCurrentQuiz.datetime).toLocaleDateString()} at {new Date(resolvedCurrentQuiz.datetime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
                     </div>
+                    {/* fatma: Display exam duration in quiz-viewer */}
+                    <div className="quiz-info-item" style={{ padding: '1rem', background: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                      <div className="quiz-info-label" style={{ fontSize: '.75rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.25rem' }}>Duration</div>
+                      <div className="quiz-info-value" style={{ fontSize: '1rem', fontWeight: 600, color: '#1f2937' }}>
+                        {resolvedCurrentQuiz.durationMinutes ? `${resolvedCurrentQuiz.durationMinutes} Minutes` : 'Until End Date'}
+                      </div>
+                    </div>
                   </div >
                   <div id="quiz-description-display" style={{ padding: '1rem', background: '#f0f9ff', borderRadius: '8px', border: '1px solid #bae6fd' }}>
                     {resolvedCurrentQuiz.description ? <p style={{ fontSize: '.875rem', color: '#0c4a6e', margin: 0 }}>{resolvedCurrentQuiz.description}</p> : null}
@@ -2508,6 +2539,73 @@ export default function TeacherPage() {
                       onChange={(val) => setQuizForm({ ...quizForm, datetime: val })}
                     />
                   </div>
+                </div>
+                {/* fatma: Exam Duration (Minutes) input + quick presets for teacher */}
+                <div className="form-group" style={{ marginBottom: '1.5rem' }}>
+                  <label style={{ display: 'block', fontSize: '.9rem', fontWeight: 700, color: '#374151', marginBottom: '0.5rem' }}>
+                    Exam Duration (Minutes) <span style={{ fontWeight: 500, color: '#6b7280' }}>(Optional)</span>
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      placeholder="e.g. 45 (leave empty to use End Date)"
+                      value={quizForm.durationMinutes}
+                      onChange={(e) => setQuizForm({ ...quizForm, durationMinutes: e.target.value })}
+                      style={{
+                        width: '260px',
+                        padding: '0.75rem 1rem',
+                        borderRadius: '12px',
+                        border: '2px solid #e5e7eb',
+                        fontSize: '0.95rem',
+                        fontWeight: 600,
+                        outline: 'none'
+                      }}
+                    />
+                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      {[15, 30, 45, 60, 90, 120].map((mins) => (
+                        <button
+                          key={mins}
+                          type="button"
+                          onClick={() => setQuizForm({ ...quizForm, durationMinutes: String(mins) })}
+                          style={{
+                            padding: '0.45rem 0.8rem',
+                            borderRadius: '10px',
+                            border: `1.5px solid ${Number(quizForm.durationMinutes) === mins ? '#dc2626' : '#e5e7eb'}`,
+                            background: Number(quizForm.durationMinutes) === mins ? '#fef2f2' : '#ffffff',
+                            color: Number(quizForm.durationMinutes) === mins ? '#dc2626' : '#475569',
+                            fontWeight: 700,
+                            fontSize: '0.82rem',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {mins}m
+                        </button>
+                      ))}
+                      {quizForm.durationMinutes !== '' && (
+                        <button
+                          type="button"
+                          onClick={() => setQuizForm({ ...quizForm, durationMinutes: '' })}
+                          style={{
+                            padding: '0.45rem 0.8rem',
+                            borderRadius: '10px',
+                            border: '1.5px solid #e5e7eb',
+                            background: '#f8fafc',
+                            color: '#64748b',
+                            fontWeight: 700,
+                            fontSize: '0.82rem',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          No Limit
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p style={{ margin: '0.4rem 0 0', fontSize: '0.8rem', color: '#6b7280' }}>
+                    Students will get this exact duration from the moment they start the exam (capped by End Date &amp; Time).
+                  </p>
                 </div>
 
                 <div className="questions-section" style={{ marginTop: '3.5rem', width: '100%', maxWidth: '1200px', margin: '3.5rem auto 0 auto' }}>
