@@ -181,6 +181,9 @@ namespace QuizesApi.Controllers
                     return BadRequest(new { message = "Exam start and end dates are required." });
                 if (dto.EndDate <= dto.StartDate)
                     return BadRequest(new { message = "Exam end date must be later than the start date." });
+                // fatma: Validate optional DurationMinutes
+                if (dto.DurationMinutes.HasValue && dto.DurationMinutes.Value <= 0)
+                    return BadRequest(new { message = "Exam duration must be greater than 0 minutes." });
 
                 // Resolve class IDs
                 var classIdsToProcess = new List<long>();
@@ -233,7 +236,9 @@ namespace QuizesApi.Controllers
                 {
                     Title = dto.Title,
                     ExamSubject = dto.ExamSubject,
-                    ExamDescription = dto.ExamDescription,
+                    // fatma (old): ExamDescription = dto.ExamDescription,
+                    // fatma: Encode DurationMinutes into ExamDescription without modifying DB schema
+                    ExamDescription = ExamDurationHelper.EncodeDescriptionWithDuration(dto.ExamDescription, dto.DurationMinutes),
                     GradeId = dto.GradeId,
                     StartDate = dto.StartDate,
                     EndDate = dto.EndDate,
@@ -293,10 +298,15 @@ namespace QuizesApi.Controllers
                     return BadRequest(new { message = "Exam start and end dates are required." });
                 if (dto.EndDate <= dto.StartDate)
                     return BadRequest(new { message = "Exam end date must be later than the start date." });
+                // fatma: Validate optional DurationMinutes
+                if (dto.DurationMinutes.HasValue && dto.DurationMinutes.Value <= 0)
+                    return BadRequest(new { message = "Exam duration must be greater than 0 minutes." });
 
                 exam.Title = dto.Title;
                 exam.ExamSubject = dto.ExamSubject;
-                exam.ExamDescription = dto.ExamDescription;
+                // fatma (old): exam.ExamDescription = dto.ExamDescription;
+                // fatma: Encode DurationMinutes into ExamDescription without modifying DB schema
+                exam.ExamDescription = ExamDurationHelper.EncodeDescriptionWithDuration(dto.ExamDescription, dto.DurationMinutes);
                 exam.GradeId = dto.GradeId;
                 exam.StartDate = dto.StartDate;
                 exam.EndDate = dto.EndDate;
@@ -396,17 +406,21 @@ namespace QuizesApi.Controllers
         /// </summary>
         private static ExamReadDto MapToDto(ExamDetail e)
         {
+            // fatma: Extract clean description and DurationMinutes
+            var (cleanDesc, durationMinutes) = ExamDurationHelper.ExtractDurationAndCleanDescription(e.ExamDescription);
             return new ExamReadDto
             {
                 ExamId = e.ExamId,
                 Title = e.Title,
                 SubjectName = e.Subject?.StatusName ?? e.ExamSubject,
-                ExamDescription = e.ExamDescription,
+                // fatma (old): ExamDescription = e.ExamDescription,
+                ExamDescription = cleanDesc,
                 GradeId = e.GradeId,
                 SubjectId = e.SubjectId,
                 ClassId = e.ClassId,
                 StartDate = DateTime.SpecifyKind(e.StartDate.GetValueOrDefault(), DateTimeKind.Utc),
                 EndDate = DateTime.SpecifyKind(e.EndDate.GetValueOrDefault(), DateTimeKind.Utc),
+                DurationMinutes = durationMinutes, // fatma: Return teacher-configured duration
                 Questions = e.ExamQuestionBanks
                     .Where(eq => eq.Question != null)
                     .Select(eq => new QuestionBankReadDto
@@ -443,17 +457,21 @@ namespace QuizesApi.Controllers
         /// </summary>
         private static ExamReadDto MapToDtoForStudent(ExamDetail e)
         {
+            // fatma: Extract clean description and DurationMinutes
+            var (cleanDesc, durationMinutes) = ExamDurationHelper.ExtractDurationAndCleanDescription(e.ExamDescription);
             return new ExamReadDto
             {
                 ExamId = e.ExamId,
                 Title = e.Title,
                 SubjectName = e.Subject?.StatusName ?? e.ExamSubject,
-                ExamDescription = e.ExamDescription,
+                // fatma (old): ExamDescription = e.ExamDescription,
+                ExamDescription = cleanDesc,
                 GradeId = e.GradeId,
                 SubjectId = e.SubjectId,
                 ClassId = e.ClassId,
                 StartDate = DateTime.SpecifyKind(e.StartDate.GetValueOrDefault(), DateTimeKind.Utc),
                 EndDate = DateTime.SpecifyKind(e.EndDate.GetValueOrDefault(), DateTimeKind.Utc),
+                DurationMinutes = durationMinutes, // fatma: Return teacher-configured duration
                 Questions = e.ExamQuestionBanks
                     .Where(eq => eq.Question != null)
                     .Select(eq => new QuestionBankReadDto

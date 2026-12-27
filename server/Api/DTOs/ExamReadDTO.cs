@@ -10,6 +10,7 @@ namespace QuizesApi.DTOs
         public string ExamDescription { get; set; } = string.Empty;
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
+        public int? DurationMinutes { get; set; } // fatma: Teacher-configured exam duration in minutes
         public long? GradeId { get; set; }
         public long? SubjectId { get; set; }
         public string? ClassId { get; set; }

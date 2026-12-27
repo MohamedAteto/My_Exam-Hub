@@ -310,6 +310,8 @@ export default function StudentPage() {
     try {
       const keys = getSessionKeys(userId, examId)
       Object.values(keys).forEach(k => sessionStorage.removeItem(k))
+      // fatma: Clear persisted exam start timestamp when exam is submitted
+      localStorage.removeItem(`exam_started_at_${userId}_${examId}`)
     } catch (e) { /* ignore */ }
   }
 
@@ -500,7 +502,10 @@ export default function StudentPage() {
       // Map raw questions to the structure QuizInterface expects
       const mappedQuestions = (examData.questions || []).map(q => {
         const options = [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean)
-        const type = options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'
+        // fatma (old): const type = options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'
+        // fatma: Detect coding questions via usedOptions === 99
+        const isCoding = q.usedOptions === 99
+        const type = isCoding ? 'coding' : (options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill')
 
         let correct = q.correctAnswer
 
@@ -517,11 +522,19 @@ export default function StudentPage() {
           correct = String(q.correctAnswer).toLowerCase().trim() === 'true'
         }
 
+        // fatma (old): return {
+        // fatma (old):   id: q.questionId,
+        // fatma (old):   question: q.questionTitle,
+        // fatma (old):   type: type,
+        // fatma (old):   options: options,
+        // fatma (old):   correct: correct,
         return {
           id: q.questionId,
           question: q.questionTitle,
           type: type,
-          options: options,
+          options: isCoding ? [] : options,
+          language: isCoding ? (q.optionA || 'Code') : undefined, // fatma: Coding language
+          starterCode: isCoding ? (q.optionB || '') : undefined,    // fatma: Optional starter code
           correct: correct,
           marks: q.mark || 1
         }
@@ -541,7 +554,10 @@ export default function StudentPage() {
         id: examData.examId,
         name: examData.title,
         subject: examData.subjectName || examData.examSubject || exam.subject || 'General',
-        duration: examData.duration || 60,
+        // fatma (old): duration: examData.duration || 60,
+        // fatma: Use teacher-configured durationMinutes from backend (or fallback to exam card)
+        durationMinutes: examData.durationMinutes ?? exam.durationMinutes ?? null,
+        duration: examData.durationMinutes ?? exam.durationMinutes ?? examData.duration ?? 60,
         startDate: examData.startDate,
         endDate: examData.endDate,
         questions: shuffleArray(mappedQuestions)
@@ -591,11 +607,30 @@ export default function StudentPage() {
       setIsExamActive(true)
       setCurrentSection('quiz')
 
-      // Calculate time remaining
+      // fatma (old): Calculate time remaining
+      // fatma (old): const now = new Date()
+      // fatma (old): const endDate = new Date(examData.endDate)
+      // fatma (old): const timeRemainingMs = endDate.getTime() - now.getTime()
+      // fatma (old): setTimeRemaining(Math.max(0, Math.floor(timeRemainingMs / 1000)))
+      // fatma: Duration Management — apply teacher-configured durationMinutes from student's start timestamp, capped by EndDate
       const now = new Date()
       const endDate = new Date(examData.endDate)
-      const timeRemainingMs = endDate.getTime() - now.getTime()
-      setTimeRemaining(Math.max(0, Math.floor(timeRemainingMs / 1000)))
+      const windowRemainingSec = Math.max(0, Math.floor((endDate.getTime() - now.getTime()) / 1000))
+      const effectiveDurationMin = examData.durationMinutes ?? exam.durationMinutes ?? null
+
+      if (effectiveDurationMin && effectiveDurationMin > 0) {
+        const startKey = `exam_started_at_${userId}_${examData.examId}`
+        let startedAtMs = Number(localStorage.getItem(startKey))
+        if (!startedAtMs || isNaN(startedAtMs) || startedAtMs > now.getTime()) {
+          startedAtMs = now.getTime()
+          try { localStorage.setItem(startKey, String(startedAtMs)) } catch (e) { /* ignore */ }
+        }
+        const elapsedSec = Math.max(0, Math.floor((now.getTime() - startedAtMs) / 1000))
+        const durationRemainingSec = Math.max(0, effectiveDurationMin * 60 - elapsedSec)
+        setTimeRemaining(Math.min(durationRemainingSec, windowRemainingSec))
+      } else {
+        setTimeRemaining(windowRemainingSec)
+      }
 
     } catch (err) {
       console.error('Error starting exam:', err)
@@ -781,7 +816,10 @@ export default function StudentPage() {
 
       const mappedQuestions = (examData.questions || []).map(q => {
         const options = [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean)
-        const type = options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'
+        // fatma (old): const type = options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'
+        // fatma: Detect coding questions via usedOptions === 99 in review mode
+        const isCoding = q.usedOptions === 99
+        const type = isCoding ? 'coding' : (options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill')
 
         let correct = q.correctAnswer
         let userAnswer = q.userAnswer
@@ -803,11 +841,26 @@ export default function StudentPage() {
           userAnswer = String(q.userAnswer).toLowerCase().trim() === 'true'
         }
 
+        // fatma (old): return {
+        // fatma (old):   id: q.questionId,
+        // fatma (old):   question: q.questionTitle,
+        // fatma (old):   type: type,
+        // fatma (old):   options: options,
+        // fatma (old):   correct: correct,
+        // fatma (old):   userAnswer: userAnswer,
+        // fatma (old):   isCorrect: q.isCorrect,
+        // fatma (old):   marks: q.mark || 1
+        // fatma (old): }
         return {
           id: q.questionId,
           question: q.questionTitle,
           type: type,
-          options: options,
+          options: isCoding ? [] : options,
+          language: isCoding ? (q.optionA || 'Code') : undefined, // fatma: Coding language
+          starterCode: isCoding ? (q.optionB || '') : undefined,    // fatma: Optional starter code
+          assignedMark: q.assignedMark,                            // fatma: Teacher-assigned mark
+          feedback: q.feedback,                                    // fatma: Teacher feedback
+          isGraded: q.isGraded,                                    // fatma: Manual grading status
           correct: correct,
           userAnswer: userAnswer,
           isCorrect: q.isCorrect,
@@ -884,11 +937,23 @@ export default function StudentPage() {
           correctIndex = options.findIndex(opt => opt === q.correctAnswer)
         }
 
+        // fatma (old): return {
+        // fatma (old):   id: q.questionId,
+        // fatma (old):   question: q.questionTitle,
+        // fatma (old):   type: options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill',
+        // fatma (old):   options: options,
+        // fatma (old):   correct: correctIndex >= 0 ? correctIndex : q.correctAnswer,
+        // fatma (old):   marks: q.mark || 1
+        // fatma (old): }
+        // fatma: Detect coding questions via usedOptions === 99
+        const isCoding = q.usedOptions === 99
         return {
           id: q.questionId,
           question: q.questionTitle,
-          type: options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill',
-          options: options,
+          type: isCoding ? 'coding' : (options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'),
+          options: isCoding ? [] : options,
+          language: isCoding ? (q.optionA || 'Code') : undefined,
+          starterCode: isCoding ? (q.optionB || '') : undefined,
           correct: correctIndex >= 0 ? correctIndex : q.correctAnswer,
           marks: q.mark || 1
         }
@@ -901,7 +966,8 @@ export default function StudentPage() {
         subject: exam.subjectName || exam.examSubject || 'General',
         deadline: exam.endDate,
         startDate: exam.startDate,
-        duration: 60, // Default duration, could be added to backend
+        durationMinutes: exam.durationMinutes ?? null, // fatma: Preserve teacher-configured durationMinutes
+        duration: exam.durationMinutes ?? 60, // fatma (old): 60
         questions: questions
       }
     })
@@ -925,13 +991,30 @@ export default function StudentPage() {
         // Fix: Map user answer (which might be text) to index
         const userAnswerIndex = options.findIndex(opt => opt === q.userAnswer)
 
+        // fatma (old): return {
+        // fatma (old):   id: q.questionId,
+        // fatma (old):   question: q.questionTitle,
+        // fatma (old):   type: options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill',
+        // fatma (old):   options: options,
+        // fatma (old):   correct: correctIndex >= 0 ? correctIndex : q.correctAnswer, // Keep original if not index
+        // fatma (old):   userAnswer: userAnswerIndex >= 0 ? userAnswerIndex : q.userAnswer,
+        // fatma (old):   isCorrect: q.isCorrect,
+        // fatma (old):   marks: q.mark || 1
+        // fatma (old): }
+        // fatma: Detect coding questions via usedOptions === 99
+        const isCoding = q.usedOptions === 99
         return {
           id: q.questionId,
           question: q.questionTitle,
-          type: options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill',
-          options: options,
+          type: isCoding ? 'coding' : (options.length === 4 ? 'mcq' : options.length === 2 ? 'tf' : 'fill'),
+          options: isCoding ? [] : options,
+          language: isCoding ? (q.optionA || 'Code') : undefined,
+          starterCode: isCoding ? (q.optionB || '') : undefined,
+          assignedMark: q.assignedMark,
+          feedback: q.feedback,
+          isGraded: q.isGraded,
           correct: correctIndex >= 0 ? correctIndex : q.correctAnswer, // Keep original if not index
-          userAnswer: userAnswerIndex >= 0 ? userAnswerIndex : q.userAnswer,
+          userAnswer: isCoding ? q.userAnswer : (userAnswerIndex >= 0 ? userAnswerIndex : q.userAnswer),
           isCorrect: q.isCorrect,
           marks: q.mark || 1
         }
@@ -1280,6 +1363,12 @@ export default function StudentPage() {
                                         <div style={{ background: '#fef3c7', color: '#92400e', padding: '0.25rem 0.75rem', borderRadius: '999px', fontSize: '0.75rem', fontWeight: '700' }}>
                                           {exam.subject}
                                         </div>
+                                        {/* fatma: Show exam duration badge on student Available Exams card */}
+                                        {exam.durationMinutes ? (
+                                          <div style={{ background: '#e0f2fe', color: '#0369a1', padding: '0.25rem 0.75rem', borderRadius: '999px', fontSize: '0.75rem', fontWeight: '700' }}>
+                                            ⏱ {exam.durationMinutes} min
+                                          </div>
+                                        ) : null}
                                       </div>
                                     </div>
 
